@@ -1,6 +1,15 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+// Android rejects an update when its version code is not higher than the
+// installed build. GitHub Actions supplies a monotonic run number; local
+// builds keep a safe fallback for development.
+def buildNumber = 1
+def githubRunNumber = System.getenv('GITHUB_RUN_NUMBER')
+if (githubRunNumber?.isInteger()) {
+    buildNumber = Math.max(1, githubRunNumber.toInteger())
+}
+
 android {
     namespace "com.raqqa.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -9,8 +18,8 @@ android {
         applicationId "com.raqqa.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
