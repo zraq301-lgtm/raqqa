@@ -8,20 +8,24 @@ import {
 const TEST_IDS = {
   android: 'ca-app-pub-3940256099942544/6300978111',
   ios: 'ca-app-pub-3940256099942544/2934735716',
+  interstitial: 'ca-app-pub-3940256099942544/1033173712',
+  rewarded: 'ca-app-pub-3940256099942544/5224354917',
+  native: 'ca-app-pub-3940256099942544/2247696110',
+  app_open: 'ca-app-pub-3940256099942544/9257395921',
 };
 
 const PRODUCTION_IDS = {
-  android: 'ca-app-pub-8025494804759906/1052136793',
+  android: 'ca-app-pub-8025494804759906/8099917959',
   ios: '',
 };
 
 // Android units supplied for the Raqqa AdMob app.
 export const ANDROID_AD_UNIT_IDS = Object.freeze({
-  banner: 'ca-app-pub-8025494804759906/1052136793',
-  interstitial: 'ca-app-pub-8025494804759906/3762060617',
-  native: 'ca-app-pub-8025494804759906/3215265709',
-  rewarded: 'ca-app-pub-8025494804759906/6399385137',
-  rewarded_interstitial: 'ca-app-pub-8025494804759906/6096132800',
+  banner: 'ca-app-pub-8025494804759906/8099917959',
+  interstitial: 'ca-app-pub-8025494804759906/1729950724',
+  native: 'ca-app-pub-8025494804759906/5692925664',
+  rewarded: 'ca-app-pub-8025494804759906/8319089005',
+  app_open: 'ca-app-pub-8025494804759906/5202291871',
 });
 
 const IOS_TEST_AD_UNIT_IDS = Object.freeze({
@@ -33,6 +37,7 @@ const IOS_TEST_AD_UNIT_IDS = Object.freeze({
 
 let initialized = false;
 let visibleConsumers = 0;
+const USE_TEST_ADS = true;
 
 function nativePlatform() {
   const platform = Capacitor.getPlatform();
@@ -40,6 +45,7 @@ function nativePlatform() {
 }
 
 function configuredAdUnitId(platform) {
+  if (isTestingPlatform(platform)) return TEST_IDS[platform];
   const configured = platform === 'android'
     ? import.meta.env.VITE_ADMOB_ANDROID_BANNER_ID
     : import.meta.env.VITE_ADMOB_IOS_BANNER_ID;
@@ -50,7 +56,7 @@ function configuredAdUnitId(platform) {
 function isTestingPlatform(platform) {
   const explicit = import.meta.env.VITE_ADMOB_TEST_MODE;
   if (explicit !== undefined) return explicit !== 'false';
-  return !PRODUCTION_IDS[platform];
+  return USE_TEST_ADS;
 }
 
 export function isNativeAdMobPlatform() {
@@ -59,7 +65,8 @@ export function isNativeAdMobPlatform() {
 
 export function getAdMobUnitId(type = 'banner') {
   const platform = nativePlatform();
-  if (platform === 'android') return ANDROID_AD_UNIT_IDS[type] || ANDROID_AD_UNIT_IDS.banner;
+  if (isTestingPlatform(platform)) return TEST_IDS[type] || TEST_IDS[platform];
+  if (platform === 'android') return ANDROID_AD_UNIT_IDS[type] || (type === 'rewarded_interstitial' ? ANDROID_AD_UNIT_IDS.rewarded : ANDROID_AD_UNIT_IDS.banner);
   if (platform === 'ios') return IOS_TEST_AD_UNIT_IDS[type] || IOS_TEST_AD_UNIT_IDS.banner;
   return '';
 }

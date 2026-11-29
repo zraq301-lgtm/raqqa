@@ -22,11 +22,11 @@ import {
 import { getAppTheme, saveAppTheme } from '../services/adminService';
 
 const PLACEMENTS = [
-  { id: 'banner', label: 'إعلان بانر', description: 'مساحة ثابتة تظهر ضمن واجهة التطبيق.', defaultAdUnitId: 'ca-app-pub-8025494804759906/1052136793' },
-  { id: 'interstitial', label: 'إعلان بيني', description: 'إعلان ملء الشاشة بين خطوات الاستخدام.', defaultAdUnitId: 'ca-app-pub-8025494804759906/3762060617' },
-  { id: 'rewarded', label: 'إعلان بمكافأة', description: 'إعلان اختياري مقابل مكافأة للمستخدم.', defaultAdUnitId: 'ca-app-pub-8025494804759906/6399385137' },
-  { id: 'rewarded_interstitial', label: 'بيني بمكافأة', description: 'إعلان ملء الشاشة مع مكافأة بعد المشاهدة.', defaultAdUnitId: 'ca-app-pub-8025494804759906/6096132800' },
-  { id: 'native', label: 'إعلان أصلي Native', description: 'إعلان مدمج داخل تصميم المحتوى، يحتاج مكوّن Native خاصًا للعرض.', defaultAdUnitId: 'ca-app-pub-8025494804759906/3215265709' },
+  { id: 'banner', label: 'إعلان بانر', description: 'مساحة ثابتة تظهر ضمن واجهة التطبيق.', defaultAdUnitId: 'ca-app-pub-8025494804759906/8099917959' },
+  { id: 'interstitial', label: 'إعلان بيني', description: 'إعلان ملء الشاشة بين خطوات الاستخدام.', defaultAdUnitId: 'ca-app-pub-8025494804759906/1729950724' },
+  { id: 'rewarded', label: 'إعلان بمكافأة', description: 'إعلان اختياري مقابل مكافأة للمستخدم.', defaultAdUnitId: 'ca-app-pub-8025494804759906/8319089005' },
+  { id: 'rewarded_interstitial', label: 'بيني بمكافأة', description: 'لا توجد وحدة مستقلة مذكورة في إعدادات AdMob الجديدة.', defaultAdUnitId: '' },
+  { id: 'native', label: 'إعلان أصلي Native', description: 'إعلان مدمج داخل تصميم المحتوى، يحتاج مكوّن Native خاصًا للعرض.', defaultAdUnitId: 'ca-app-pub-8025494804759906/5692925664' },
 ];
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
