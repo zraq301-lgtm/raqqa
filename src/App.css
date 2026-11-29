@@ -289,6 +289,8 @@ body {
 .profile-account-table span { color:#8c6678; font-size:13px; }
 .profile-account-table b { color:#54243d; font-size:13px; text-align:left; overflow-wrap:anywhere; }
 .profile-mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px !important; }
+.profile-privacy-link { display:block; margin-top:14px; padding-top:13px; border-top:1px solid #f1dbe6; color:#9b3f6a; font-size:13px; font-weight:800; text-decoration:none; text-align:center; }
+.profile-privacy-link:hover, .profile-privacy-link:focus-visible { color:#6e2b4d; text-decoration:underline; }
 @media (max-width:600px) { .profile-editor-full { max-height:calc(100vh - 20px); padding:20px 16px; border-radius:20px; } .profile-account-table div { align-items:flex-start; flex-direction:column; gap:4px; } .profile-account-table b { text-align:right; } }
 /* قسم صحتك: شريط بطاقات أفقي يشبه الإعلانات المتجاورة */
 .health-page { min-height:100%; padding:7px 0 16px; background:linear-gradient(180deg,#fff8fb 0%,#fff 55%); overflow:hidden; }

@@ -96,6 +96,9 @@ export default function ProfileEditor({ user, onUpdated, onClose }) {
           <div><span>تاريخ الانضمام</span><b>{profile.created_at ? new Date(profile.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'}</b></div>
           <div><span>صورة البروفايل</span><b>{photo ? 'تم رفعها وحفظها' : 'لم تتم إضافة صورة بعد'}</b></div>
         </div>
+        <a className="profile-privacy-link" href="privacy-policy.html" target="_blank" rel="noopener noreferrer">
+          قراءة سياسة الخصوصية
+        </a>
       </div>
       {message && <p className="profile-editor-message">{message}</p>}
       <button className="profile-save-button" onClick={save} disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ التغييرات'}</button>
