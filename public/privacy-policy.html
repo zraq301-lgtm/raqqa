@@ -24,6 +24,8 @@
     li { margin:5px 0; }
     .notice { margin:0 0 26px; padding:16px 18px; border-right:4px solid #d56a99; border-radius:14px; background:var(--soft); color:#604253; }
     a { color:var(--pink); font-weight:700; }
+    .back-link { display:inline-flex; align-items:center; gap:8px; margin-bottom:18px; padding:10px 15px; border:1px solid var(--line); border-radius:999px; background:#fff7fb; color:var(--pink); text-decoration:none; font-size:14px; }
+    .back-link:hover, .back-link:focus-visible { background:#fce8f1; }
     footer { padding:22px 8px 0; color:#907281; text-align:center; font-size:13px; }
     @media (max-width:600px) { .shell { width:min(100% - 18px,920px); margin-top:14px; } header,main { padding:22px 18px; border-radius:20px; } h2 { font-size:20px; } .lead { font-size:15px; } }
   </style>
@@ -31,6 +33,7 @@
 <body>
   <div class="shell">
     <header>
+      <a class="back-link" href="javascript:history.back()" aria-label="العودة إلى التطبيق">← العودة إلى التطبيق</a>
       <p class="eyebrow">رِقّة · مساحة آمنة للعناية والوعي</p>
       <h1>سياسة الخصوصية</h1>
       <p class="lead">نحترم خصوصيتك ونوضح هنا، بلغة بسيطة، ما البيانات التي قد يعالجها تطبيق رِقّة ولماذا وكيف يمكنك التحكم فيها.</p>
