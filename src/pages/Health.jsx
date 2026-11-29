@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { iconMap } from '../constants/iconMap';
 import { useAppTheme } from '../components/AppThemeProvider';
-import PublishedPageContent from '../components/PublishedPageContent';
 import RecentContentFeed from '../components/RecentContentFeed';
 import { healthImages } from '../config/assetUrls';
 const MenstrualTracker = lazy(() => import('./HealthPages/MenstrualTracker'));
@@ -64,7 +63,6 @@ export default function Health({ onSyncReminders }) {
       <button className="health-back-button" onClick={() => { setActiveTab(null); navigate('/health', { replace: true }); }}>عودة</button>
       <Suspense fallback={<p className="health-loading">جاري التحميل...</p>}>
         {activeSection && <activeSection.component onNotificationSync={handleTriggerSync} />}
-        {!['whispers'].includes(activeSection?.id) && activeSection && <PublishedPageContent pageNames={[activeSection.pageName]} title={`محتوى ${activeSection.title}`} />}
       </Suspense>
     </div>;
   }
@@ -86,6 +84,5 @@ export default function Health({ onSyncReminders }) {
     </div>
     <div className="health-dots" aria-hidden="true">{sections.map((section, index) => <span key={section.id} className={index === 0 ? 'active' : ''} />)}</div>
     <RecentContentFeed />
-    <div style={{ padding: '0 18px' }}><PublishedPageContent pageNames={['صحتك']} title="محتوى صحتك المنشور" /></div>
   </section>;
 }

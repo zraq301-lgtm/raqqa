@@ -13,7 +13,6 @@ import {
 
 import ChatMediaControls from '../components/ChatMediaControls';
 import { persistAiHealthRecord, persistAiScheduledNotification } from '../services/profileApi';
-import PublishedPageContent from '../components/PublishedPageContent';
 
 const RaqqaApp = () => {
   const [activeCategory, setActiveCategory] = useState(null);
@@ -202,8 +201,6 @@ const RaqqaApp = () => {
           </a>
         </div>
       </header>
-
-      <PublishedPageContent pageNames={['كوني ملكة', 'الإشراقة', 'نصيحة اليوم']} title="محتوى كوني ملكة المنشور" />
 
       <section style={styles.worshipTools} aria-label="الذكر والقرآن">
         <Link to="/queen/adhkar" className="queen-worship-button" style={styles.worshipButton} aria-label="فتح أذكار الصباح والمساء">

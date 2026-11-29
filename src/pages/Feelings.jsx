@@ -10,7 +10,6 @@ import { CapacitorHttp } from '@capacitor/core';
 // استيراد خدمات الميديا من المسار المحدد
 import { persistAiHealthRecord, persistAiScheduledNotification } from '../services/profileApi';
 import ChatMediaControls from '../components/ChatMediaControls';
-import PublishedPageContent from '../components/PublishedPageContent';
 
 const RaqqaFeelingsApp = () => {
   const [activeTab, setActiveTab] = useState(null);
@@ -206,8 +205,6 @@ const RaqqaFeelingsApp = () => {
           <Heart size={20} /> اختاري شعورك الآن
         </button>
       </header>
-
-      <PublishedPageContent pageNames={['المشاعر']} title="محتوى المشاعر المنشور" />
 
       {showMoodPicker && !showChat && (
         <div style={styles.moodOverlay} role="dialog" aria-modal="true" aria-labelledby="mood-picker-title">

@@ -4,8 +4,6 @@ import AdminTokenField from '../components/AdminTokenField';
 
 const contentPageGroups = [
   { label: 'صفحات رقة الرئيسية', options: [
-    { value: 'صحتك', label: 'صحتك' }, { value: 'المشاعر', label: 'المشاعر' },
-    { value: 'الحميمية', label: 'الحميمية' }, { value: 'الإشراقة', label: 'الإشراقة' },
     { value: 'مكتبة رقة', label: 'مكتبة الفيديوهات — مكتبة رقة' },
     { value: 'مملكة الاسترخاء', label: 'عالم رقة — مملكة الاسترخاء' },
   ] },
@@ -17,13 +15,6 @@ const contentPageGroups = [
     { value: 'زوايا المنزل', label: 'زوايا المنزل' }, { value: 'رواق الأرواح', label: 'رواق الأرواح' },
     { value: 'أكاديمية الصغار', label: 'أكاديمية الصغار' },
   ] },
-  { label: 'أقسام الصحة الداخلية', options: [
-    { value: 'الحيض', label: 'الصحة — الحيض' }, { value: 'نصيحة طبيب', label: 'الصحة — نصيحة طبيب' },
-    { value: 'الحمل', label: 'الصحة — الحمل' }, { value: 'الأمومة', label: 'الصحة — الأمومة' },
-    { value: 'الطبيب', label: 'الصحة — الطبيب' }, { value: 'الرشاقة', label: 'الصحة — الرشاقة' },
-    { value: 'الرضاعة', label: 'الصحة — الرضاعة' },
-  ] },
-  { label: 'محتوى الإشراقة', options: [{ value: 'نصيحة اليوم', label: 'نصيحة اليوم' }] },
   { label: 'مساحات البوح القديمة', options: [
     { value: 'bouh-display-1', label: 'البوح — المنشورات العامة' },
     { value: 'bouh-display', label: 'البوح — المنشورات القديمة' },
@@ -31,6 +22,10 @@ const contentPageGroups = [
 ];
 const defaultTargetPage = contentPageGroups[0].options[0].value;
 const pageLabelByName = Object.fromEntries(contentPageGroups.flatMap((group) => group.options.map((option) => [option.value, option.label])));
+const DISABLED_CONTENT_PAGES = new Set([
+  'صحتك', 'المشاعر', 'الحميمية', 'الإشراقة', 'نصيحة اليوم',
+  'الحيض', 'نصيحة طبيب', 'الحمل', 'الأمومة', 'الطبيب', 'الرشاقة', 'الرضاعة',
+]);
 const videoCategories = [
   { value: 'all', label: 'عام — كل التخصصات' }, { value: 'health', label: 'جسدك أمانة' },
   { value: 'religion', label: 'نور وبصيرة' }, { value: 'mental', label: 'ملاذ الروح' },
@@ -68,7 +63,7 @@ export default function UploadManager() {
   const refresh = useCallback(async () => {
     try {
       const result = await listAllAdminContent();
-      setItems(result.items);
+      setItems(result.items.filter((item) => !DISABLED_CONTENT_PAGES.has(item.pageName)));
       setPartialStores(result.partialStores);
       setListError('');
     }
