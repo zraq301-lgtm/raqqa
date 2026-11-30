@@ -38,7 +38,9 @@ const IOS_TEST_AD_UNIT_IDS = Object.freeze({
 let initialized = false;
 let visibleConsumers = 0;
 const USE_TEST_ADS = true;
-const ADMOB_ENABLED = import.meta.env.VITE_ADMOB_ENABLED !== 'false';
+// لا يبدأ Native AdMob إلا إذا فعّله بناء CI صراحة؛ بدء SDK أثناء أول شاشة
+// قد يغلق التطبيق قبل ظهور الواجهة عند وجود عدم توافق في native mediation.
+const ADMOB_ENABLED = import.meta.env.VITE_ADMOB_ENABLED === 'true';
 
 function nativePlatform() {
   const platform = Capacitor.getPlatform();

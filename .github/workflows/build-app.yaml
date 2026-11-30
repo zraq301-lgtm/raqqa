@@ -2,6 +2,12 @@ name: Raqqa Android Production Build
 
 on:
   workflow_dispatch:
+    inputs:
+      enable_admob:
+        description: 'Enable native AdMob after startup has been verified'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   android:
@@ -11,6 +17,7 @@ jobs:
     env:
       HAS_FIREBASE_ANDROID: ${{ secrets.FIREBASE_ANDROID_JSON_BASE64 != '' }}
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+      VITE_ADMOB_ENABLED: ${{ inputs.enable_admob == true && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
