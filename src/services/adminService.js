@@ -5,6 +5,12 @@ import { readPageCache, readRecentCache, writePageCache, writeRecentCache } from
 const API_BASE = import.meta.env.VITE_RAQQA_API_BASE_URL || 'https://raqqa-backend.raqqa-api.workers.dev';
 const FETCH_URL = `${API_BASE}/api/content`;
 const TRAININGS_URL = `${API_BASE}/api/trainings`;
+const MAX_RECENT_FEED_ITEMS = 12;
+
+export const sanitizeRecentContentFeed = (items) => (Array.isArray(items) ? items
+  // فيديوهات مملكة الاسترخاء لها صفحة مستقلة؛ لا تُكرر 89 بطاقة في الصفحة الرئيسية.
+  .filter((item) => item?.pageName !== 'مملكة الاسترخاء')
+  .slice(0, MAX_RECENT_FEED_ITEMS) : []);
 
 export const fetchTrainings = async (section) => {
   const cleanSection = String(section || '').replace(/['"]/g, '').trim();
@@ -27,7 +33,7 @@ export const fetchRecentContentFeed = async () => {
     });
     if (response.status >= 400) throw new Error(`content_feed_http_${response.status}`);
     const result = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
-    const items = Array.isArray(result?.items) ? result.items : [];
+    const items = sanitizeRecentContentFeed(result?.items);
     await writeRecentCache(items);
     void cacheOfflineMedia('recent-feed', items).catch((error) => console.warn('[OfflineMediaCache] تعذر تجهيز الخلاصة دون إنترنت:', error?.message || error));
     return hydrateOfflineMedia(items);
