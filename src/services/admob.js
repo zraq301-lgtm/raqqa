@@ -38,6 +38,7 @@ const IOS_TEST_AD_UNIT_IDS = Object.freeze({
 let initialized = false;
 let visibleConsumers = 0;
 const USE_TEST_ADS = true;
+const ADMOB_ENABLED = import.meta.env.VITE_ADMOB_ENABLED !== 'false';
 
 function nativePlatform() {
   const platform = Capacitor.getPlatform();
@@ -60,7 +61,7 @@ function isTestingPlatform(platform) {
 }
 
 export function isNativeAdMobPlatform() {
-  return Boolean(nativePlatform());
+  return ADMOB_ENABLED && Boolean(nativePlatform());
 }
 
 export function getAdMobUnitId(type = 'banner') {
@@ -73,10 +74,10 @@ export function getAdMobUnitId(type = 'banner') {
 
 export async function initializeAdMob() {
   const platform = nativePlatform();
-  if (!platform || initialized) return;
+  if (!ADMOB_ENABLED || !platform || initialized) return;
   await AdMob.initialize({
     initializeForTesting: isTestingPlatform(platform),
-    maxAdContentRating: 'MA',
+    maxAdContentRating: 'MatureAudience',
   });
   initialized = true;
 }
