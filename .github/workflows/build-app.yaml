@@ -8,6 +8,11 @@ on:
         required: false
         default: 'true'
         type: string
+      ota_enabled:
+        description: 'تشغيل تحديث الواجهة OTA في النسخة المبنية'
+        required: false
+        default: 'true'
+        type: string
 
 jobs:
   android:
@@ -18,6 +23,7 @@ jobs:
       HAS_FIREBASE_ANDROID: ${{ secrets.FIREBASE_ANDROID_JSON_BASE64 != '' }}
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       VITE_ADMOB_ENABLED: ${{ inputs.admob_enabled || 'true' }}
+      VITE_OTA_ENABLED: ${{ inputs.ota_enabled || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

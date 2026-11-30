@@ -7,6 +7,7 @@ const MANIFEST_URLS = [
   'https://github.com/zraq301-lgtm/raqqa/releases/download/ota-main/raqqa-ota-manifest.json',
 ];
 const NATIVE_COMPATIBILITY = '1';
+const OTA_ENABLED = import.meta.env.VITE_OTA_ENABLED !== 'false';
 let updateCheckStarted = false;
 let updateCheckPromise = null;
 
@@ -58,7 +59,7 @@ async function checkAndApplyUpdate() {
 }
 
 export async function initializeGithubLiveUpdate() {
-  if (!Capacitor.isNativePlatform() || updateCheckStarted) return;
+  if (!OTA_ENABLED || !Capacitor.isNativePlatform() || updateCheckStarted) return;
   updateCheckStarted = true;
   const run = async () => {
     try {
