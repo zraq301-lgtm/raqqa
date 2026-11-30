@@ -28,9 +28,9 @@ android {
 
     buildTypes {
         release {
-            // Shrink and obfuscate only the production APK/AAB.
-            minifyEnabled true
-            shrinkResources true
+            // Shrink and obfuscate only the production APK.
+            minifyEnabled !project.hasProperty('disableMinify')
+            shrinkResources !project.hasProperty('disableMinify')
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      disable_minify:
+        description: 'Disable R8 shrinking for runtime crash diagnosis'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   android:
@@ -24,6 +29,7 @@ jobs:
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       VITE_ADMOB_ENABLED: ${{ inputs.enable_admob == true && 'true' || 'false' }}
       MINIMAL_NATIVE: ${{ inputs.minimal_native == true && 'true' || 'false' }}
+      DISABLE_MINIFY: ${{ inputs.disable_minify == true && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -138,7 +144,11 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew clean assembleRelease bundleRelease --no-daemon
+          if [ "$DISABLE_MINIFY" = 'true' ]; then
+            ./gradlew clean assembleRelease bundleRelease --no-daemon -PdisableMinify
+          else
+            ./gradlew clean assembleRelease bundleRelease --no-daemon
+          fi
 
       - name: Restore Android signing key
         if: env.HAS_ANDROID_SIGNING == 'true'
