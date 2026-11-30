@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchRecentContentFeed, sanitizeRecentContentFeed } from '../services/adminService';
+import { fetchRecentContentFeed } from '../services/adminService';
 import { isCacheFresh, readRecentCache, writeRecentCache } from '../services/contentCache';
 
 const SWING_TABS = {
@@ -76,11 +76,11 @@ export default function RecentContentFeed() {
     let active = true;
     const load = async () => {
       const cached = await readRecentCache();
-      if (active && cached?.items?.length) setItems(sanitizeRecentContentFeed(cached.items));
+      if (active && cached?.items?.length) setItems(cached.items);
       if (isCacheFresh(cached)) return;
       try {
         const recentItems = await fetchRecentContentFeed();
-        const nextItems = sanitizeRecentContentFeed(recentItems);
+        const nextItems = Array.isArray(recentItems) ? recentItems : [];
         await writeRecentCache(nextItems);
         if (active) setItems(nextItems);
       } catch (error) {
