@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      minimal_native:
+        description: 'Register only Capacitor App plugin for native startup diagnosis'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   android:
@@ -18,6 +23,7 @@ jobs:
       HAS_FIREBASE_ANDROID: ${{ secrets.FIREBASE_ANDROID_JSON_BASE64 != '' }}
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       VITE_ADMOB_ENABLED: ${{ inputs.enable_admob == true && 'true' || 'false' }}
+      MINIMAL_NATIVE: ${{ inputs.minimal_native == true && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -74,6 +80,18 @@ jobs:
 
       - name: Sync Capacitor native projects
         run: npx cap sync android
+
+      - name: Register minimal native plugin set for diagnosis
+        if: env.MINIMAL_NATIVE == 'true'
+        run: |
+          cat > android/app/src/main/assets/capacitor.plugins.json <<'JSON'
+          [
+            {
+              "pkg": "@capacitor/app",
+              "classpath": "com.capacitorjs.plugins.app.AppPlugin"
+            }
+          ]
+          JSON
 
       - name: Configure Google Auth Web Client ID
         if: env.HAS_FIREBASE_ANDROID == 'true'
