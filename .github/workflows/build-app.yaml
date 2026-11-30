@@ -37,6 +37,13 @@ jobs:
       - name: Keep large presentation images outside native app bundle
         run: rm -rf dist_web/cdn
 
+      - name: Require Android release signing
+        run: |
+          if [ "${HAS_ANDROID_SIGNING}" != 'true' ]; then
+            echo '::error::Android signing secrets are required; refusing to publish an unsigned release APK.'
+            exit 1
+          fi
+
       - name: Restore Firebase Android configuration
         if: env.HAS_FIREBASE_ANDROID == 'true'
         env:
@@ -143,7 +150,6 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
 
       - name: Publish release when signing is configured
-        if: env.HAS_ANDROID_SIGNING == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v${{ github.run_number }}

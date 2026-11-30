@@ -19,8 +19,14 @@ const firebaseConfig = {
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const analytics = typeof window !== "undefined" ? getAnalytics(app) : null;
-export const remoteConfig = typeof window !== "undefined" ? getRemoteConfig(app) : null;
+let analytics = null;
+let remoteConfig = null;
+if (typeof window !== "undefined") {
+  try { analytics = getAnalytics(app); }
+  catch (error) { console.warn('Firebase Analytics unavailable; continuing without Analytics:', error?.message || error); }
+  try { remoteConfig = getRemoteConfig(app); }
+  catch (error) { console.warn('Firebase Remote Config unavailable; continuing without Remote Config:', error?.message || error); }
+}
 
 if (remoteConfig) {
   remoteConfig.settings.minimumFetchIntervalMillis = 0;
@@ -45,7 +51,11 @@ export const applyRemoteSettings = async () => {
   }
 };
 
-const messaging = typeof window !== "undefined" ? getMessaging(app) : null;
+let messaging = null;
+if (typeof window !== "undefined") {
+  try { messaging = getMessaging(app); }
+  catch (error) { console.warn('Firebase Messaging unavailable; continuing without web messaging:', error?.message || error); }
+}
 
 export const requestForToken = async () => {
   if (!messaging) return null;
