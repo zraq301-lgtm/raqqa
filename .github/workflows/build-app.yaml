@@ -2,17 +2,6 @@ name: Raqqa Android Production Build
 
 on:
   workflow_dispatch:
-    inputs:
-      admob_enabled:
-        description: 'تشغيل استدعاءات AdMob في النسخة المبنية'
-        required: false
-        default: 'true'
-        type: string
-      ota_enabled:
-        description: 'تشغيل تحديث الواجهة OTA في النسخة المبنية'
-        required: false
-        default: 'true'
-        type: string
 
 jobs:
   android:
@@ -22,8 +11,6 @@ jobs:
     env:
       HAS_FIREBASE_ANDROID: ${{ secrets.FIREBASE_ANDROID_JSON_BASE64 != '' }}
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
-      VITE_ADMOB_ENABLED: ${{ inputs.admob_enabled || 'true' }}
-      VITE_OTA_ENABLED: ${{ inputs.ota_enabled || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -73,35 +60,6 @@ jobs:
 
       - name: Sync Capacitor native projects
         run: npx cap sync android
-
-      - name: Isolate native AdMob stack for diagnostic build
-        if: env.VITE_ADMOB_ENABLED == 'false'
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          path = Path('android/app/src/main/assets/capacitor.plugins.json')
-          plugins = json.loads(path.read_text())
-          path.write_text(json.dumps([p for p in plugins if p.get('pkg') != '@capacitor-community/admob'], indent=2) + '\n')
-          PY
-          sed -i "/capacitor-community-admob/d" android/capacitor.settings.gradle android/app/capacitor.build.gradle
-          sed -i "/play-services-ads:25.5.0/d; /unity3d.ads:unity-ads:4.21.0/d; /google.ads.mediation:unity:4.21.0.0/d" android/app/build.gradle
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path('android/app/src/main/AndroidManifest.xml')
-          lines = path.read_text().splitlines()
-          output = []
-          skip = False
-          for line in lines:
-              if 'Google test App ID' in line:
-                  skip = True
-              if not skip:
-                  output.append(line)
-              if skip and 'android:value="@string/admob_app_id"' in line:
-                  skip = False
-          path.write_text('\n'.join(output) + '\n')
-          PY
-          echo 'Native AdMob, Google Mobile Ads, Unity mediation, and manifest metadata removed for diagnostic build.'
 
       - name: Configure Google Auth Web Client ID
         if: env.HAS_FIREBASE_ANDROID == 'true'

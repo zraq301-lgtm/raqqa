@@ -84,7 +84,7 @@ jobs:
           cat > pages_deploy/ota/raqqa-ota-manifest.json <<EOF
           {
             "bundleId": "ota-${GITHUB_SHA::12}",
-            "nativeCompatibility": "disabled",
+            "nativeCompatibility": "1",
             "artifactType": "zip",
             "url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/ota-main/raqqa-ota.zip",
             "checksum": "$CHECKSUM"

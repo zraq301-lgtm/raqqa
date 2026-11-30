@@ -22,8 +22,12 @@ const firebaseConfig = {
   appId: "1:162488255991:android:73d6299f11a1b7aec61af2"
 };
 
-if (!getApps().length) {
-  initializeApp(firebaseConfig);
+try {
+  if (!getApps().length) initializeApp(firebaseConfig);
+} catch (error) {
+  // A malformed or unavailable Firebase configuration must not terminate the
+  // WebView before the login shell can render.
+  console.error('Firebase initialization failed; continuing without Firebase:', error);
 }
 
 const Main = () => {
@@ -44,7 +48,9 @@ const Main = () => {
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
-      initializeGithubLiveUpdate();
+      void initializeGithubLiveUpdate().catch((error) => {
+        console.warn('[GitHub OTA] Initialization failed; continuing with bundled UI:', error);
+      });
       const setupNotifications = async () => {
         try {
           // [1] أولاً: إعداد جميع المستمعات (Listeners) وتجهيزها قبل إطلاق طلب التسجيل
