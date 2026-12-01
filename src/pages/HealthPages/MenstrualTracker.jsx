@@ -5,17 +5,85 @@ import { CapacitorHttp } from '@capacitor/core';
 import ChatMediaControls from '../../components/ChatMediaControls';
 import { saveHealthRecord, saveScheduledNotification } from '../../services/profileApi';
 
-// --- مكون الساعة المطور (بناءً على التقويم القمري 29 يوماً) ---
-const PeriodClock = ({ prediction, startDate, cycleDuration = 29, periodDays = 5 }) => {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const parseDateInput = (value) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return Number.isNaN(date.getTime()) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ? null : date;
+};
+
+const toDateInput = (date) => {
+  if (!date || Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const addDays = (date, days) => {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+};
+
+const formatDate = (date) => date?.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) || '—';
+
+const parseDuration = (value, fallback) => {
+  const match = String(value || '').match(/\d+/);
+  return match ? Number(match[0]) : fallback;
+};
+
+const calculateCycleCalendar = ({ startDate, endDate, cycleLength, periodLength }) => {
+  const start = parseDateInput(startDate);
+  if (!start) return null;
+  const cycle = Math.min(35, Math.max(21, Number(cycleLength) || 28));
+  const enteredEnd = parseDateInput(endDate);
+  if (enteredEnd && enteredEnd < start) return { invalidEnd: true };
+  const measuredPeriod = enteredEnd ? Math.round((enteredEnd - start) / DAY_MS) + 1 : 0;
+  const period = measuredPeriod >= 1 && measuredPeriod <= 14 ? measuredPeriod : Math.min(7, Math.max(1, Number(periodLength) || 5));
+  const nextStart = addDays(start, cycle);
+  const nextEnd = addDays(nextStart, period - 1);
+  const ovulation = addDays(nextStart, -14);
+  const fertileStart = addDays(ovulation, -5);
+  const fertileEnd = new Date(ovulation);
+  const cycles = Array.from({ length: 4 }, (_, index) => {
+    const periodStart = addDays(nextStart, index * cycle);
+    const periodEnd = addDays(periodStart, period - 1);
+    const estimatedOvulation = addDays(periodStart, -14);
+    return {
+      periodStart: toDateInput(periodStart),
+      periodEnd: toDateInput(periodEnd),
+      ovulation: toDateInput(estimatedOvulation),
+      fertileStart: toDateInput(addDays(estimatedOvulation, -5)),
+      fertileEnd: toDateInput(estimatedOvulation),
+    };
+  });
+  return {
+    cycleLength: cycle,
+    periodLength: period,
+    nextDateRaw: toDateInput(nextStart),
+    nextEndRaw: toDateInput(nextEnd),
+    ovulationRaw: toDateInput(ovulation),
+    fertileStartRaw: toDateInput(fertileStart),
+    fertileEndRaw: toDateInput(fertileEnd),
+    nextDate: formatDate(nextStart),
+    nextEnd: formatDate(nextEnd),
+    ovulation: formatDate(ovulation),
+    fertility: `${formatDate(fertileStart)} – ${formatDate(fertileEnd)}`,
+    cycles,
+  };
+};
+
+// --- مكون الساعة المطور للدورة الشمسية الفعلية، وليس شهرًا قمريًا ثابتًا ---
+const PeriodClock = ({ prediction, startDate, cycleDuration = 28, periodDays = 5 }) => {
   const [rotation, setRotation] = useState(0);
 
   const clockLayout = useMemo(() => {
-    const cycle = parseInt(cycleDuration) || 29;
-    const period = parseInt(periodDays) || 5;
+    const cycle = Math.min(35, Math.max(21, parseDuration(cycleDuration, 28)));
+    const period = Math.min(14, Math.max(1, parseDuration(periodDays, 5)));
     const periodDeg = (period / cycle) * 360;
     const ovulationDay = cycle - 14;
-    const fertilityStartDeg = ((ovulationDay - 3) / cycle) * 360;
-    const fertilityEndDeg = ((ovulationDay + 2) / cycle) * 360;
+    const fertilityStartDeg = ((ovulationDay - 5) / cycle) * 360;
+    const fertilityEndDeg = (ovulationDay / cycle) * 360;
 
     return { periodEnd: periodDeg, fertilityStart: fertilityStartDeg, fertilityEnd: fertilityEndDeg, cycle };
   }, [cycleDuration, periodDays]);
@@ -32,8 +100,9 @@ const PeriodClock = ({ prediction, startDate, cycleDuration = 29, periodDays = 5
   useEffect(() => {
     if (!startDate) return;
     const today = new Date();
-    const start = new Date(startDate);
-    const diffDays = Math.floor(Math.abs(today - start) / (1000 * 60 * 60 * 24)) % clockLayout.cycle;
+    const start = parseDateInput(startDate);
+    if (!start) return;
+    const diffDays = Math.max(0, Math.floor((today - start) / DAY_MS)) % clockLayout.cycle;
     setRotation((diffDays / clockLayout.cycle) * 360);
   }, [startDate, clockLayout.cycle]);
 
@@ -48,13 +117,41 @@ const PeriodClock = ({ prediction, startDate, cycleDuration = 29, periodDays = 5
       <div style={{ width: '220px', height: '220px', borderRadius: '50%', position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', boxShadow: '0 15px 35px rgba(233, 30, 99, 0.15)', background: '#fff' }}>
         <div style={{ position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', background: `conic-gradient(#ff4d4d 0deg ${clockLayout.periodEnd}deg, #f0f0f0 ${clockLayout.periodEnd}deg ${clockLayout.fertilityStart}deg, #4CAF50 ${clockLayout.fertilityStart}deg ${clockLayout.fertilityEnd}deg, #f0f0f0 ${clockLayout.fertilityEnd}deg 360deg)`, opacity: 0.25, clipPath: 'circle(50% at 50% 50%)' }}></div>
         {dayNumbers.map((d) => (
-          <div key={d.day} style={{ position: 'absolute', transform: `rotate(${d.angle}deg) translate(95px) rotate(${-d.angle}deg)`, fontSize: '9px', fontWeight: 'bold', color: d.day <= (parseInt(periodDays) || 5) ? '#ff4d4d' : '#888' }}>{d.day}</div>
+          <div key={d.day} style={{ position: 'absolute', transform: `rotate(${d.angle}deg) translate(95px) rotate(${-d.angle}deg)`, fontSize: '9px', fontWeight: 'bold', color: d.day <= parseDuration(periodDays, 5) ? '#ff4d4d' : '#888' }}>{d.day}</div>
         ))}
         <div style={{ position: 'absolute', width: '100%', height: '100%', transform: `rotate(${rotation}deg)`, transition: 'transform 1.5s' }}><span style={{ position: 'absolute', top: '-10px', left: 'calc(50% - 12px)', fontSize: '24px' }}>💖</span></div>
         <div style={{ textAlign: 'center', zIndex: 2 }}>
           <div style={{ fontSize: '18px', fontWeight: '900', color: '#E91E63' }}>{prediction ? 'توقعات رقة' : 'أهلاً بكِ'}</div>
         </div>
       </div>
+    </div>
+  );
+};
+
+const CycleCalendar = ({ prediction }) => {
+  if (!prediction?.nextDateRaw) return null;
+  const fertileStart = parseDateInput(prediction.fertileStartRaw);
+  const nextStart = parseDateInput(prediction.nextDateRaw);
+  if (!fertileStart || !nextStart) return null;
+  const calendarStart = addDays(fertileStart, -((fertileStart.getDay() + 6) % 7));
+  const labels = ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+  const cells = Array.from({ length: 42 }, (_, index) => addDays(calendarStart, index));
+  const inRange = (start, end, date) => {
+    const from = parseDateInput(start); const to = parseDateInput(end);
+    return from && to && date >= from && date <= to;
+  };
+  return (
+    <div style={{ background: '#fff', borderRadius: 24, padding: 15, marginBottom: 15, boxShadow: '0 8px 30px rgba(233,30,99,.05)' }} aria-label="تقويم الدورة المتوقع">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}><strong style={{ color: '#7A1746' }}>تقويم الدورة المتوقع</strong><span style={{ color: '#999', fontSize: 12 }}>{fertileStart.toLocaleDateString('ar-EG', { month: 'short' })} – {nextStart.toLocaleDateString('ar-EG', { month: 'short' })}</span></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 5, textAlign: 'center', direction: 'rtl' }}>
+        {labels.map((label) => <span key={label} style={{ color: '#999', fontSize: 10, paddingBottom: 3 }}>{label.slice(0, 2)}</span>)}
+        {cells.map((date) => {
+          const iso = toDateInput(date); const isPeriod = inRange(prediction.nextDateRaw, prediction.nextEndRaw, date); const isFertile = inRange(prediction.fertileStartRaw, prediction.fertileEndRaw, date); const isOvulation = iso === prediction.ovulationRaw;
+          const background = isOvulation ? '#8B5CF6' : isPeriod ? '#F06292' : isFertile ? '#81C784' : '#FAFAFA';
+          return <span key={iso} title={isOvulation ? 'الإباضة المتوقعة' : isPeriod ? 'أيام الحيض المتوقعة' : isFertile ? 'نافذة الخصوبة' : ''} style={{ aspectRatio: '1', display: 'flex', justifyContent: 'center', alignItems: 'center', borderRadius: '50%', background, color: isPeriod || isOvulation ? '#fff' : '#555', fontSize: 12, fontWeight: isFertile || isPeriod || isOvulation ? 800 : 500 }}>{date.getDate()}</span>;
+        })}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12, fontSize: 10, color: '#666' }}><span>🔴 الحيض</span><span>🟢 الخصوبة</span><span>🟣 الإباضة</span></div>
     </div>
   );
 };
@@ -194,20 +291,17 @@ const MenstrualTracker = () => {
     }
     setLoading(true);
 
-    const cycleLen = parseInt(data['سجل التواريخ_مدة الدورة']) || 29;
-    const start = new Date(startStr);
-    const nextDateObj = new Date(start);
-    nextDateObj.setDate(start.getDate() + cycleLen);
-
-    const ovulation = new Date(nextDateObj);
-    ovulation.setDate(nextDateObj.getDate() - 14);
-    const fertStart = new Date(ovulation); fertStart.setDate(ovulation.getDate() - 5);
-
-    const calc = {
-      nextDate: nextDateObj.toLocaleDateString('ar-EG'),
-      nextDateRaw: nextDateObj.toISOString().split('T')[0],
-      fertility: `${fertStart.toLocaleDateString('ar-EG')} - ${ovulation.toLocaleDateString('ar-EG')}`
-    };
+    const calc = calculateCycleCalendar({
+      startDate: startStr,
+      endDate: data['سجل التواريخ_تاريخ الانتهاء'],
+      cycleLength: parseDuration(data['سجل التواريخ_مدة الدورة'], 28),
+      periodLength: parseDuration(data['سجل التواريخ_مدة الحيض'], 5),
+    });
+    if (!calc || calc.invalidEnd) {
+      alert('راجعي التواريخ: يجب أن يكون تاريخ انتهاء الحيض في يوم البداية نفسه أو بعده.');
+      setLoading(false);
+      return;
+    }
     setPrediction(calc);
     await saveMenstrualSelection(data, calc);
 
@@ -223,7 +317,7 @@ const MenstrualTracker = () => {
       setChatHistory(prev => [...prev, aiMsg]);
 
       // استخدام الدالة المحلية بدلاً من saveAndNotify الفيربيس
-      await handleSaveAndAnalysis(responseText, new Date(calc.nextDateRaw).toISOString());
+          await handleSaveAndAnalysis(responseText, new Date(`${calc.nextDateRaw}T09:00:00`).toISOString());
 
     } catch (e) { console.error(e); }
 
@@ -279,14 +373,23 @@ const MenstrualTracker = () => {
           <div style={{ fontSize: '13px', fontWeight: '900', color: '#7A1746', marginBottom: '10px' }}>ملخص توقعاتك القادمة</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '10px' }}>
             <div style={{ background: '#FFF0F3', padding: '12px', borderRadius: '15px', border: '1px solid #FFD1DF' }}>
-              <div style={{ color: '#D81B60', fontSize: '12px', fontWeight: '800' }}>● الحيض القادم</div>
+              <div style={{ color: '#D81B60', fontSize: '12px', fontWeight: '800' }}>● بداية الحيض القادم</div>
               <strong style={{ display: 'block', color: '#880E4F', fontSize: '15px', marginTop: '4px' }}>{prediction.nextDate}</strong>
+            </div>
+            <div style={{ background: '#FFF8E1', padding: '12px', borderRadius: '15px', border: '1px solid #FFE082' }}>
+              <div style={{ color: '#B7791F', fontSize: '12px', fontWeight: '800' }}>● نهاية الحيض المتوقعة</div>
+              <strong style={{ display: 'block', color: '#744210', fontSize: '14px', marginTop: '4px' }}>{prediction.nextEnd}</strong>
             </div>
             <div style={{ background: '#F0FFF4', padding: '12px', borderRadius: '15px', border: '1px solid #C6F6D5' }}>
               <div style={{ color: '#2F855A', fontSize: '12px', fontWeight: '800' }}>● فترة الخصوبة</div>
               <strong style={{ display: 'block', color: '#22543D', fontSize: '14px', marginTop: '4px' }}>{prediction.fertility}</strong>
             </div>
+            <div style={{ background: '#EEF6FF', padding: '12px', borderRadius: '15px', border: '1px solid #BFDBFE' }}>
+              <div style={{ color: '#2563EB', fontSize: '12px', fontWeight: '800' }}>● الإباضة المتوقعة</div>
+              <strong style={{ display: 'block', color: '#1E3A8A', fontSize: '14px', marginTop: '4px' }}>{prediction.ovulation}</strong>
+            </div>
           </div>
+          <p style={{ margin: '10px 2px 0', color: '#777', fontSize: '11px', lineHeight: 1.7 }}>هذا تقويم تقديري مبني على آخر تاريخ مسجل ومتوسط طول دورتك، وليس وسيلة مؤكدة لمنع الحمل أو تشخيصًا طبيًا.</p>
         </div>
       )}
       <PeriodClock
@@ -295,6 +398,7 @@ const MenstrualTracker = () => {
         periodDays={data['سجل التواريخ_مدة الحيض']}
         prediction={prediction}
       />
+      <CycleCalendar prediction={prediction} />
 
       <div style={styles.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
