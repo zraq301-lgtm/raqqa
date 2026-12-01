@@ -6,7 +6,7 @@ on:
       enable_admob:
         description: 'Enable native AdMob after startup has been verified'
         required: false
-        default: false
+        default: true
         type: boolean
       minimal_native:
         description: 'Register only Capacitor App plugin for native startup diagnosis'
