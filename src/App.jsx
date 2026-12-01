@@ -2,9 +2,10 @@ import { cloudflarePost } from './services/apiClient';
 import { Routes, Route, useLocation, Link, Navigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
 import { App as CapApp } from '@capacitor/app';
-import { CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { apiUrl } from './config/apiConfig';
+import { getStableNotificationId } from './services/menstrualTrackerService';
 
 // استيراد مكون الإعلان الجديد
 import AdBanner from './components/AdBanner';
@@ -177,7 +178,7 @@ function App({ user, onUserUpdated }) {
   const syncNotifications = useCallback(async () => {
     try {
       const localData = localStorage.getItem('raqqa_local_reminders');
-      if (!localData) return;
+      if (!localData) return { success: true, scheduled: 0 };
 
       const reminders = JSON.parse(localData);
       const now = new Date();
@@ -188,14 +189,15 @@ function App({ user, onUserUpdated }) {
 
       // --- إرسال البيانات ومزامنتها مع قاعدة بيانات نيون (Neon DB) عبر الـ API الجديد ---
 
-      if (activeReminders.length > 0) {
+      const remindersForBulkSync = activeReminders.filter((rem) => rem.category !== 'menstrual' && !['menstrual_prediction', 'menstrual_saved'].includes(rem.extra?.type));
+      if (remindersForBulkSync.length > 0) {
         const syncOptions = {
           url: apiUrl('api/sync/notifications'),
           headers: { 'Content-Type': 'application/json' },
           data: {
             target: 'notifications',
             targetTable: 'offline_events', // أو الجدول المخصص للإشعارات التذكيرية في سكيما المستخدم
-            localData: activeReminders
+            localData: remindersForBulkSync
           }
         };
 
@@ -209,7 +211,17 @@ function App({ user, onUserUpdated }) {
         const requested = await LocalNotifications.requestPermissions();
         if (requested.display !== 'granted') {
           console.warn('⚠️ تم رفض إذن الإشعارات المحلية');
-          return;
+          return { success: false, reason: 'notification_permission_denied', scheduled: 0 };
+        }
+      }
+
+      let exactAlarmGranted = false;
+      if (Capacitor.getPlatform() === 'android') {
+        try {
+          const exactStatus = await LocalNotifications.checkExactNotificationSetting();
+          exactAlarmGranted = exactStatus.exact_alarm === 'granted';
+        } catch (error) {
+          console.warn('Exact alarm setting could not be checked:', error?.message || error);
         }
       }
 
@@ -238,12 +250,13 @@ function App({ user, onUserUpdated }) {
 
         const finalPath = `res://public/notifications/${iconName}`;
 
-        const stableId = [...String(rem.id || rem.scheduled_for || rem.title)].reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7) || 7;
+        const stableId = getStableNotificationId(rem.id || rem.scheduled_for || rem.title);
+        const isMenstrualPrediction = rem.extra?.type === 'menstrual_prediction';
         return {
           id: stableId,
           title: rem.title,
           body: rem.body,
-          schedule: { at: new Date(rem.scheduled_for) },
+          schedule: { at: new Date(rem.scheduled_for), ...(isMenstrualPrediction && exactAlarmGranted ? { allowWhileIdle: true } : {}) },
           channelId: 'raqqa_main_channel',
           sound: 'default',
           smallIcon: 'ic_stat_name',
@@ -256,17 +269,20 @@ function App({ user, onUserUpdated }) {
         await LocalNotifications.schedule({ notifications: notificationsToSchedule });
         console.log("✅ تمت جدولة التقارير المحلية النشطة بنجاح وحذف المنتهية.");
       }
+      return { success: true, scheduled: notificationsToSchedule.length, exactAlarmGranted };
     } catch (err) {
       console.error("Local Notification Sync Error:", err);
+      return { success: false, reason: err?.message || 'local_notification_sync_failed', scheduled: 0 };
     }
   }, []);
 
   useEffect(() => {
     syncNotifications();
 
-    const handleTrigger = () => {
+    const handleTrigger = async (event) => {
       console.log("🔔 استقبال طلب مزامنة فوري للتقرير...");
-      syncNotifications();
+      const result = await syncNotifications();
+      if (typeof event?.detail?.resolve === 'function') event.detail.resolve(result);
     };
     window.addEventListener('trigger_sync_notifications', handleTrigger);
 

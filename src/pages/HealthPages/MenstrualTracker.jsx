@@ -1,77 +1,22 @@
 import { privateAiPost } from '../../services/apiClient';
 import React, { useState, useEffect, useMemo } from 'react';
-import { iconMap } from '../../constants/iconMap';
-import { CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import ChatMediaControls from '../../components/ChatMediaControls';
-import { saveHealthRecord, saveScheduledNotification } from '../../services/profileApi';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const parseDateInput = (value) => {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return Number.isNaN(date.getTime()) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ? null : date;
-};
-
-const toDateInput = (date) => {
-  if (!date || Number.isNaN(date.getTime())) return '';
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
-
-const addDays = (date, days) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-};
-
-const formatDate = (date) => date?.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) || '—';
-
-const parseDuration = (value, fallback) => {
-  const match = String(value || '').match(/\d+/);
-  return match ? Number(match[0]) : fallback;
-};
-
-const calculateCycleCalendar = ({ startDate, endDate, cycleLength, periodLength }) => {
-  const start = parseDateInput(startDate);
-  if (!start) return null;
-  const cycle = Math.min(35, Math.max(21, Number(cycleLength) || 28));
-  const enteredEnd = parseDateInput(endDate);
-  if (enteredEnd && enteredEnd < start) return { invalidEnd: true };
-  const measuredPeriod = enteredEnd ? Math.round((enteredEnd - start) / DAY_MS) + 1 : 0;
-  const period = measuredPeriod >= 1 && measuredPeriod <= 14 ? measuredPeriod : Math.min(7, Math.max(1, Number(periodLength) || 5));
-  const nextStart = addDays(start, cycle);
-  const nextEnd = addDays(nextStart, period - 1);
-  const ovulation = addDays(nextStart, -14);
-  const fertileStart = addDays(ovulation, -5);
-  const fertileEnd = new Date(ovulation);
-  const cycles = Array.from({ length: 4 }, (_, index) => {
-    const periodStart = addDays(nextStart, index * cycle);
-    const periodEnd = addDays(periodStart, period - 1);
-    const estimatedOvulation = addDays(periodStart, -14);
-    return {
-      periodStart: toDateInput(periodStart),
-      periodEnd: toDateInput(periodEnd),
-      ovulation: toDateInput(estimatedOvulation),
-      fertileStart: toDateInput(addDays(estimatedOvulation, -5)),
-      fertileEnd: toDateInput(estimatedOvulation),
-    };
-  });
-  return {
-    cycleLength: cycle,
-    periodLength: period,
-    nextDateRaw: toDateInput(nextStart),
-    nextEndRaw: toDateInput(nextEnd),
-    ovulationRaw: toDateInput(ovulation),
-    fertileStartRaw: toDateInput(fertileStart),
-    fertileEndRaw: toDateInput(fertileEnd),
-    nextDate: formatDate(nextStart),
-    nextEnd: formatDate(nextEnd),
-    ovulation: formatDate(ovulation),
-    fertility: `${formatDate(fertileStart)} – ${formatDate(fertileEnd)}`,
-    cycles,
-  };
-};
+import { getHealthRecords, saveHealthRecord, saveScheduledNotification } from '../../services/profileApi';
+import {
+  addDays,
+  buildNextPeriodReminder,
+  calculateCycleCalendar,
+  getStableNotificationId,
+  parseDateInput,
+  parseDuration,
+  readStoredJson,
+  replaceMenstrualPredictionReminder,
+  syncDeviceReminderQueue,
+  toDateInput,
+  writeStoredJson,
+} from '../../services/menstrualTrackerService';
 
 // --- مكون الساعة المطور للدورة الشمسية الفعلية، وليس شهرًا قمريًا ثابتًا ---
 const PeriodClock = ({ prediction, startDate, cycleDuration = 28, periodDays = 5 }) => {
@@ -157,25 +102,71 @@ const CycleCalendar = ({ prediction }) => {
 };
 
 const MenstrualTracker = () => {
-  const [data, setData] = useState(() => JSON.parse(localStorage.getItem('menstrual_data')) || {});
-  const [prediction, setPrediction] = useState(() => JSON.parse(localStorage.getItem('last_prediction')) || null);
+  const [data, setData] = useState(() => readStoredJson('menstrual_data', {}));
+  const [prediction, setPrediction] = useState(() => readStoredJson('last_prediction', null));
+  const [reminderTime, setReminderTime] = useState(() => {
+    try { return localStorage.getItem('menstrual_reminder_time') || '09:00'; } catch { return '09:00'; }
+  });
+  const [saveStatus, setSaveStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatImage, setChatImage] = useState(null);
-  const [chatHistory, setChatHistory] = useState(() => JSON.parse(localStorage.getItem('chat_history')) || []);
-  const [savedNotes, setSavedNotes] = useState(() => JSON.parse(localStorage.getItem('saved_notes')) || []);
+  const [chatHistory, setChatHistory] = useState(() => readStoredJson('chat_history', []));
+  const [savedNotes, setSavedNotes] = useState(() => readStoredJson('saved_notes', []));
   const [openAccordion, setOpenAccordion] = useState(1);
   const [showSavedList, setShowSavedList] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('menstrual_data', JSON.stringify(data));
-    localStorage.setItem('chat_history', JSON.stringify(chatHistory.map(({ image, ...message }) => message)));
-    localStorage.setItem('saved_notes', JSON.stringify(savedNotes));
-    if (prediction) {
-      localStorage.setItem('last_prediction', JSON.stringify(prediction));
-    }
-  }, [data, chatHistory, savedNotes, prediction]);
+    writeStoredJson('menstrual_data', data);
+    writeStoredJson('chat_history', chatHistory.map(({ image, ...message }) => message));
+    writeStoredJson('saved_notes', savedNotes);
+    try { localStorage.setItem('menstrual_reminder_time', reminderTime); } catch (error) { console.warn('Reminder time could not be saved locally:', error?.message); }
+    if (prediction) writeStoredJson('last_prediction', prediction);
+  }, [data, chatHistory, savedNotes, prediction, reminderTime]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const restoreLatestCloudRecord = async () => {
+      try {
+        const response = await getHealthRecords('menstrual');
+        const records = Array.isArray(response?.records) ? response.records : [];
+        const cloudRecord = records.find((record) => record.id === 'menstrual-current') || records[0];
+        if (!cloudRecord || cancelled) return;
+        let cloudData = cloudRecord.data;
+        if (typeof cloudData === 'string') cloudData = JSON.parse(cloudData);
+        if (!cloudData || typeof cloudData !== 'object') return;
+
+        const localRecords = readStoredJson('menstrual_records', []);
+        const newestLocalTime = (Array.isArray(localRecords) ? localRecords : []).reduce((latest, record) => Math.max(latest, Date.parse(record.savedAt || record.recordedAt) || 0), 0);
+        const cloudSavedAt = cloudData.savedAt || cloudRecord.recorded_at || cloudRecord.updated_at;
+        const cloudTime = Date.parse(cloudSavedAt) || 0;
+        if (!cloudTime || cloudTime < newestLocalTime || cancelled) return;
+
+        const restoredData = cloudData.data && typeof cloudData.data === 'object' ? cloudData.data : {};
+        const restoredPrediction = cloudData.prediction || null;
+        const restoredTime = cloudData.reminderTime || '09:00';
+        setData(restoredData);
+        setPrediction(restoredPrediction);
+        setReminderTime(restoredTime);
+        writeStoredJson('menstrual_data', restoredData);
+        if (restoredPrediction) writeStoredJson('last_prediction', restoredPrediction);
+        const localRecord = { id: 'menstrual-current', ...cloudData, savedAt: new Date(cloudTime).toISOString() };
+        writeStoredJson('menstrual_records', [localRecord, ...(Array.isArray(localRecords) ? localRecords.filter((record) => record.id !== 'menstrual-current') : [])].slice(0, 50));
+
+        const restoredReminder = cloudData.reminder || buildNextPeriodReminder(restoredPrediction, restoredTime);
+        if (restoredReminder && Date.parse(restoredReminder.scheduled_for) > Date.now()) {
+          const reminderQueue = replaceMenstrualPredictionReminder(readStoredJson('raqqa_local_reminders', []), restoredReminder);
+          writeStoredJson('raqqa_local_reminders', reminderQueue);
+          if (Capacitor.isNativePlatform()) await syncDeviceReminderQueue();
+        }
+      } catch (error) {
+        console.warn('Could not restore the menstrual record from the user Neon schema:', error?.message || error);
+      }
+    };
+    restoreLatestCloudRecord();
+    return () => { cancelled = true; };
+  }, []);
 
   const toggleChoice = (key, option, single = false) => {
     setData((previous) => {
@@ -187,61 +178,77 @@ const MenstrualTracker = () => {
 
   const displayValue = (value) => Array.isArray(value) ? value.join('، ') : (value || '');
 
-  const saveMenstrualSelection = async (selectedData, nextPrediction) => {
+  const saveMenstrualSelection = async (selectedData, nextPrediction, selectedReminderTime) => {
     const savedAt = new Date().toISOString();
+    const reminder = buildNextPeriodReminder(nextPrediction, selectedReminderTime);
+    if (!reminder) {
+      setSaveStatus('تعذر إنشاء موعد إشعار مستقبلي؛ راجعي تاريخ البداية ووقت التنبيه.');
+      return false;
+    }
     const record = {
       schemaVersion: 2,
       category: 'menstrual',
       data: selectedData,
       prediction: nextPrediction,
+      reminderTime: selectedReminderTime,
+      reminder,
       savedAt,
     };
-    const localRecords = JSON.parse(localStorage.getItem('menstrual_records') || '[]');
-    localStorage.setItem('menstrual_records', JSON.stringify([{ id: `menstrual-${Date.now()}`, ...record }, ...localRecords].slice(0, 50)));
+    const localId = `menstrual-${Date.now()}`;
+    const localRecords = readStoredJson('menstrual_records', []);
+    const localSaved = writeStoredJson('menstrual_records', [{ id: localId, ...record }, ...(Array.isArray(localRecords) ? localRecords : [])].slice(0, 50));
+    writeStoredJson('menstrual_data', selectedData);
+    writeStoredJson('last_prediction', nextPrediction);
+    const reminderQueue = replaceMenstrualPredictionReminder(readStoredJson('raqqa_local_reminders', []), reminder);
+    const queueSaved = writeStoredJson('raqqa_local_reminders', reminderQueue);
 
-    const confirmationTime = new Date(Date.now() + 2500).toISOString();
-    const confirmationReminder = {
-      id: `menstrual-saved-${Date.now()}`,
-      title: 'تم حفظ بيانات الدورة بأمان',
-      body: 'تم حفظ بياناتك، وسيصلك تنبيه عند الموعد المحدد.',
-      scheduled_for: confirmationTime,
-      extra: { type: 'menstrual_saved', schemaVersion: 2 },
-    };
-    const existingReminders = JSON.parse(localStorage.getItem('raqqa_local_reminders') || '[]');
-    localStorage.setItem('raqqa_local_reminders', JSON.stringify([...existingReminders.filter((item) => item.id !== confirmationReminder.id), confirmationReminder]));
-    window.dispatchEvent(new Event('trigger_sync_notifications'));
+    const cloudWrites = Promise.allSettled([
+      saveHealthRecord('menstrual', record, { id: 'menstrual-current', recordedAt: savedAt }),
+      saveScheduledNotification({
+        id: reminder.id,
+        category: 'menstrual',
+        title: reminder.title,
+        body: reminder.body,
+        scheduled_for: reminder.scheduled_for,
+        local_notification_id: getStableNotificationId(reminder.id),
+        metadata: record,
+      }),
+    ]);
 
-    try {
-      await saveHealthRecord('menstrual', record, { recordedAt: savedAt });
-      await saveScheduledNotification({ category: 'menstrual', title: confirmationReminder.title, body: confirmationReminder.body, scheduled_for: confirmationTime, metadata: record });
-    } catch (error) {
-      console.error('Menstrual cloud save failed:', error);
+    let deviceResult = { success: false, reason: 'not_native' };
+    let displayPermission = 'not_applicable';
+    let exactAlarm = 'not_applicable';
+    if (Capacitor.isNativePlatform()) {
+      try {
+        let permission = await LocalNotifications.checkPermissions();
+        if (permission.display !== 'granted') permission = await LocalNotifications.requestPermissions();
+        displayPermission = permission.display;
+        if (displayPermission === 'granted') {
+          if (Capacitor.getPlatform() === 'android') {
+            let exactStatus = await LocalNotifications.checkExactNotificationSetting();
+            if (exactStatus.exact_alarm !== 'granted') exactStatus = await LocalNotifications.changeExactNotificationSetting();
+            exactAlarm = exactStatus.exact_alarm;
+          }
+          deviceResult = await syncDeviceReminderQueue();
+        } else {
+          deviceResult = { success: false, reason: 'notification_permission_denied' };
+        }
+      } catch (error) {
+        deviceResult = { success: false, reason: error?.message || 'notification_setup_failed' };
+      }
     }
-  };
 
-  // --- دالة الحفظ المحلي والتحليل الذكي ---
-  const handleSaveAndAnalysis = async (aiGeneratedReport, scheduledTime) => {
-    const reminderId = `menstrual-${scheduledTime}`;
-    const existingReminders = JSON.parse(localStorage.getItem('raqqa_local_reminders') || '[]');
-    const activeReminders = existingReminders.filter((item) => item.id !== reminderId);
-    const periodReminder = {
-      id: reminderId,
-      title: "✨ تذكير موعد الدورة المتوقع",
-      body: `قد تبدأ الدورة في ${new Date(scheduledTime).toLocaleDateString('ar-EG')}.`,
-      scheduled_for: scheduledTime,
-      extra: { report: aiGeneratedReport, type: 'menstrual_prediction' }
-    };
-    localStorage.setItem('raqqa_local_reminders', JSON.stringify([...activeReminders, periodReminder]));
-    window.dispatchEvent(new Event('trigger_sync_notifications'));
-    try {
-      await saveHealthRecord('menstrual', { schemaVersion: 2, data, prediction, aiReport: aiGeneratedReport }, { recordedAt: new Date().toISOString() });
-      const scheduledPayload = { category: 'menstrual', title: 'تذكير الدورة المتوقع', body: 'قد تبدأ دورتك حسب آخر تسجيل.', scheduled_for: scheduledTime, metadata: { schemaVersion: 2, data, prediction } };
-      await saveScheduledNotification(scheduledPayload);
-      console.log("🚀 تم الحفظ، التحليل، وإرسال إشارة الإشعار الفوري");
-
-    } catch (error) {
-      console.error("خطأ في عملية الحفظ والجدولة:", error);
-    }
+    const [recordResult, notificationResult] = await cloudWrites;
+    const messages = [localSaved && queueSaved ? 'حُفظت البيانات والتذكير على هذا الجهاز.' : 'تمت محاولة الحفظ المحلي لكن مساحة التخزين رفضت بعض البيانات.'];
+    messages.push(recordResult.status === 'fulfilled' ? 'تم حفظ سجل الدورة في مخطط Neon الخاص بحسابك.' : 'تعذر مزامنة سجل الدورة إلى Neon؛ النسخة المحلية باقية.');
+    messages.push(notificationResult.status === 'fulfilled' ? 'تم حفظ موعد الإشعار في Neon.' : 'تعذر حفظ موعد الإشعار في Neon؛ التذكير المحلي باقٍ.');
+    if (!Capacitor.isNativePlatform()) messages.push('جدولة التنبيه المحلي تتطلب فتح التطبيق على Android.');
+    else if (displayPermission !== 'granted') messages.push('إذن عرض الإشعارات غير مفعّل؛ فعّليه من إعدادات Android ليظهر التنبيه.');
+    else if (!deviceResult.success) messages.push(`تعذرت جدولة إشعار الجهاز: ${deviceResult.reason || 'خطأ غير معروف'}.`);
+    else if (Capacitor.getPlatform() === 'android' && exactAlarm !== 'granted') messages.push('لم يُمنح إذن التوقيت الدقيق؛ قد يصل إشعار Android متأخرًا عن الوقت المحدد.');
+    else messages.push('تمت جدولة إشعار الجهاز في الموعد المحدد.');
+    setSaveStatus(messages.join(' '));
+    return true;
   };
 
   const handleSendMessage = async () => {
@@ -261,9 +268,6 @@ const MenstrualTracker = () => {
       const aiMsg = { id: Date.now() + 1, role: 'ai', content: responseText, time: new Date().toLocaleTimeString('ar-EG') };
       setChatHistory(prev => [...prev, aiMsg]);
       setChatImage(null);
-
-      // حفظ الاستشارة محلياً كإشعار فوري
-      await handleSaveAndAnalysis(responseText, new Date(Date.now() + 2000).toISOString());
 
     } catch (err) {
       console.error("AI Error", err);
@@ -297,13 +301,22 @@ const MenstrualTracker = () => {
       cycleLength: parseDuration(data['سجل التواريخ_مدة الدورة'], 28),
       periodLength: parseDuration(data['سجل التواريخ_مدة الحيض'], 5),
     });
-    if (!calc || calc.invalidEnd) {
+    if (!calc || calc.invalidEnd || calc.futureStart) {
+      if (calc?.futureStart) {
+        alert('تاريخ بداية الدورة لا يمكن أن يكون في المستقبل.');
+        setLoading(false);
+        return;
+      }
       alert('راجعي التواريخ: يجب أن يكون تاريخ انتهاء الحيض في يوم البداية نفسه أو بعده.');
       setLoading(false);
       return;
     }
     setPrediction(calc);
-    await saveMenstrualSelection(data, calc);
+    const saved = await saveMenstrualSelection(data, calc, reminderTime);
+    if (!saved) {
+      setLoading(false);
+      return;
+    }
 
     try {
       const summary = JSON.stringify(data);
@@ -315,9 +328,6 @@ const MenstrualTracker = () => {
 
       const aiMsg = { id: Date.now(), role: 'ai', content: responseText, time: new Date().toLocaleTimeString('ar-EG') };
       setChatHistory(prev => [...prev, aiMsg]);
-
-      // استخدام الدالة المحلية بدلاً من saveAndNotify الفيربيس
-          await handleSaveAndAnalysis(responseText, new Date(`${calc.nextDateRaw}T09:00:00`).toISOString());
 
     } catch (e) { console.error(e); }
 
@@ -337,7 +347,7 @@ const MenstrualTracker = () => {
 
   const sections = [
     { id: 1, title: "سجل التواريخ", emoji: "📅", fields: [
-      { name: "تاريخ البدء", type: "date" }, { name: "تاريخ الانتهاء", type: "date" },
+      { name: "تاريخ البدء", type: "date" }, { name: "تاريخ الانتهاء", type: "date" }, { name: "وقت إشعار الدورة", type: "time" },
       { name: "مدة الدورة", single: true, options: ["21 يومًا", "24 يومًا", "26 يومًا", "28 يومًا", "29 يومًا", "30 يومًا", "32 يومًا", "35 يومًا"] },
       { name: "مدة الحيض", single: true, options: ["يوم واحد", "يومان", "3 أيام", "4 أيام", "5 أيام", "6 أيام", "7 أيام", "أكثر من 7 أيام"] },
     ] },
@@ -408,6 +418,7 @@ const MenstrualTracker = () => {
         <button onClick={handleSaveAndAnalyze} style={styles.btnPrimary} disabled={loading}>
           {loading ? "جاري الحفظ والتحليل..." : "حفظ وتحليل طبي شامل ✨"}
         </button>
+        {saveStatus && <p role="status" aria-live="polite" style={{ margin: '12px 2px 0', color: '#7A1746', fontSize: 12, lineHeight: 1.8 }}>{saveStatus}</p>}
       </div>
 
       {showSavedList && (
@@ -433,10 +444,10 @@ const MenstrualTracker = () => {
               {sec.fields.map((field) => {
                 const key = `${sec.title}_${field.name}`;
                 const value = data[key];
-                if (field.type === 'date') return (
+                if (field.type === 'date' || field.type === 'time') return (
                   <div key={field.name}>
                     <label style={{ fontSize: '11px', color: '#999' }}>{field.name}</label>
-                    <input type="date" style={styles.input} value={value || ''} onChange={(e) => setData({ ...data, [key]: e.target.value })} />
+                    <input type={field.type} style={styles.input} value={field.type === 'time' ? reminderTime : (value || '')} onChange={(e) => field.type === 'time' ? setReminderTime(e.target.value) : setData({ ...data, [key]: e.target.value })} />
                   </div>
                 );
                 return (

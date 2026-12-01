@@ -62,7 +62,7 @@ export const signOut = async () => {
   const firebaseResult = await Promise.allSettled([firebaseSignOut(auth), nativeSignOut]);
   try {
     const storage = globalThis.localStorage;
-    ['raqqa_local_reminders', 'menstrual_data', 'last_prediction', 'chat_history', 'lady_lactation', 'lactation_history', 'lady_doctor', 'saved_reports', 'lady_fitness', 'roqa_alarms', 'roqa_chat_history', 'preg_ai_v3', 'saved_preg_month'].forEach((key) => {
+    ['raqqa_local_reminders', 'menstrual_data', 'last_prediction', 'menstrual_records', 'menstrual_reminder_time', 'chat_history', 'lady_lactation', 'lactation_history', 'lady_doctor', 'saved_reports', 'lady_fitness', 'roqa_alarms', 'roqa_chat_history', 'preg_ai_v3', 'saved_preg_month'].forEach((key) => {
       try { storage?.removeItem(key); } catch (error) { console.warn(`Local data cleanup skipped for ${key}:`, error?.message); }
     });
   } catch (error) { console.warn('Local data cleanup skipped:', error?.message); }
