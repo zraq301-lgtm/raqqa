@@ -3,20 +3,41 @@ import { ExternalLink, Film, ChevronRight, ChevronLeft, Download } from 'lucide-
 import { downloadVideoToDevice, isDirectVideoUrl, isYoutubeUrl } from '../services/videoDownload';
 import AdBanner from './AdBanner';
 
+const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
 function youtubeEmbedUrl(url) {
-  if (String(url).includes('/embed/')) return url;
   try {
     const parsed = new URL(url);
-    const id = parsed.hostname.includes('youtu.be') ? parsed.pathname.slice(1).split('/')[0] : (parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop());
-    return id ? `https://www.youtube-nocookie.com/embed/${id}` : url;
-  } catch { return url; }
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    const isShortLink = parsed.hostname.toLowerCase().includes('youtu.be');
+    let videoId = parsed.searchParams.get('v') || (isShortLink ? segments[0] : '');
+
+    if (!videoId) {
+      const markerIndex = segments.findIndex((segment) => ['embed', 'shorts', 'live', 'v'].includes(segment));
+      videoId = markerIndex >= 0 ? segments[markerIndex + 1] : segments[segments.length - 1];
+    }
+
+    if (!YOUTUBE_VIDEO_ID.test(videoId || '')) return '';
+
+    const embed = new URL(`https://www.youtube-nocookie.com/embed/${videoId}`);
+    embed.searchParams.set('playsinline', '1');
+    embed.searchParams.set('controls', '1');
+    embed.searchParams.set('rel', '0');
+    for (const parameter of ['autoplay', 'start', 'end', 'vr']) {
+      const value = parsed.searchParams.get(parameter);
+      if (value && /^\d{1,6}$/.test(value)) embed.searchParams.set(parameter, value);
+    }
+    return embed.href;
+  } catch {
+    return '';
+  }
 }
 
 export function VideoAdSlot() {
   return <div className="video-ad-slot" role="complementary" aria-label="إعلان"><AdBanner placement="banner" /></div>;
 }
 
-export function VideoActions({ url, title = 'فيديو من رقة', previousUrl, nextUrl, onPrevious, onNext, showAd = true }) {
+export function VideoActions({ url, title = 'فيديو من رقة', previousUrl, nextUrl, onPrevious, onNext, showAd = true, showYoutubeOpen = true }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const youtube = isYoutubeUrl(url);
@@ -33,7 +54,9 @@ export function VideoActions({ url, title = 'فيديو من رقة', previousUr
   return <>
     <div className="video-actions" dir="rtl">
       {downloadable && <button type="button" onClick={download} disabled={busy} className="video-action-button video-download-button"><Download size={16} />{busy ? 'جاري التنزيل…' : 'تحميل الفيديو'}</button>}
-      {youtube && <a className="video-action-button video-open-button" href={url} target="_blank" rel="noreferrer"><ExternalLink size={16} />فتح الفيديو</a>}
+      {youtube && (showYoutubeOpen
+        ? <a className="video-action-button video-open-button" href={url} target="_blank" rel="noreferrer"><ExternalLink size={16} />فتح الفيديو</a>
+        : <span className="video-action-button" role="status" style={{ background: '#fceaf2', color: '#9f245d', cursor: 'default' }}><Film size={16} />يعمل داخل التطبيق</span>)}
       {(previousUrl || nextUrl) && <div className="video-navigation" aria-label="التنقل بين الفيديوهات">
         <button type="button" onClick={onPrevious} disabled={!previousUrl || !onPrevious}><ChevronRight size={17} />السابق</button>
         <span><Film size={14} /> التنقل بين الفيديوهات</span>
@@ -46,15 +69,20 @@ export function VideoActions({ url, title = 'فيديو من رقة', previousUr
   </>;
 }
 
-export default function VideoPlayer({ url, title = 'فيديو من رقة', className = '', showAd = true, previousUrl, nextUrl, onPrevious, onNext }) {
+export default function VideoPlayer({ url, title = 'فيديو من رقة', className = '', showAd = true, previousUrl, nextUrl, onPrevious, onNext, showYoutubeOpen = true }) {
   if (!url) return null;
-  if (isYoutubeUrl(url)) return <div className={className}>
-    <div className="video-player-frame"><iframe src={youtubeEmbedUrl(url)} title={title} allowFullScreen /></div>
-    <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} />
-    <style>{`.video-player-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:13px;overflow:hidden;background:#241a20}.video-player-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}`}</style>
-  </div>;
+  if (isYoutubeUrl(url)) {
+    const embedUrl = youtubeEmbedUrl(url);
+    return <div className={className}>
+      {embedUrl
+        ? <div className="video-player-frame"><iframe src={embedUrl} title={title} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div>
+        : <div className="video-player-fallback" role="alert">تعذر تشغيل رابط YouTube داخل التطبيق لأن معرّف الفيديو غير صالح.</div>}
+      <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} showYoutubeOpen={showYoutubeOpen} />
+      <style>{`.video-player-frame,.video-player-fallback{position:relative;width:100%;aspect-ratio:16/9;border-radius:13px;overflow:hidden;background:#241a20}.video-player-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.video-player-fallback{display:grid;place-items:center;padding:16px;box-sizing:border-box;color:#fff;text-align:center;font:700 14px/1.6 Tajawal,sans-serif}`}</style>
+    </div>;
+  }
   return <div className={className}>
     <video src={url} controls playsInline preload="metadata" style={{ width: '100%', display: 'block', borderRadius: 13 }} />
-    <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} />
+    <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} showYoutubeOpen={showYoutubeOpen} />
   </div>;
 }

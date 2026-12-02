@@ -41,14 +41,29 @@ export const fetchRecentContentFeed = async () => {
  * دالة موحدة وجاهزة لجلب بيانات أي صفحة من السيرفر السحابي لـ رقة
  * @param {string} pageName - اسم الصفحة باللغة العربية (مثال: 'أيقونة الأناقة'، 'شغف وحرف')
  */
-export const fetchPageData = async (pageName) => {
+export const fetchPageData = async (pageName, options = {}) => {
   // 1. تنظيف اسم الصفحة من أي علامات تنصيص قد تأتي بالخطأ من واجهة المستخدم
-  const cleanPageName = pageName.replace(/['"]/g, '').trim();
-  const cached = await readPageCache(cleanPageName);
+  const cleanPageName = pageName.replace(/[\'"]/g, '').trim();
+  const paginated = options?.pagination === true;
+  const requestedLimit = Number(options?.limit);
+  const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 200) : 200;
+  const requestedOffset = Number(options?.offset);
+  const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+  const category = typeof options?.category === 'string' ? options.category.trim() : '';
+  const canUsePageCache = !paginated || (offset === 0 && !category);
+  const cached = canUsePageCache ? await readPageCache(cleanPageName) : null;
+  const url = new URL(FETCH_URL);
+  url.searchParams.set('section', cleanPageName);
+  if (paginated) {
+    url.searchParams.set('pagination', '1');
+    url.searchParams.set('limit', String(limit));
+    url.searchParams.set('offset', String(offset));
+    if (category) url.searchParams.set('category', category);
+  }
 
-  const options = {
+  const requestOptions = {
     // 2. استخدام encodeURIComponent للتعامل الآمن مع الحروف العربية والمسافات في الرابط
-    url: `${FETCH_URL}?section=${encodeURIComponent(cleanPageName)}`,
+    url: url.href,
     headers: { 
       'Content-Type': 'application/json',
       'Cache-Control': 'no-cache' // منع الكاش على مستوى محرك كاباسيتور لضمان جلب بيانات حية دائماً
@@ -56,12 +71,24 @@ export const fetchPageData = async (pageName) => {
   };
 
   try {
-    const response = await CapacitorHttp.get(options);
+    const response = await CapacitorHttp.get(requestOptions);
     if (response.status >= 400) throw new Error(`page_content_http_${response.status}`);
     
     // 3. معالجة ذكية للاستجابة لضمان استرجاع كائن كود جافا سكريبت حقيقي (Object/Array)
     const result = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
     
+    if (paginated) {
+      const page = Array.isArray(result)
+        ? { items: result, hasMore: result.length >= limit, nextOffset: offset + result.length }
+        : result && typeof result === 'object' ? result : {};
+      const items = Array.isArray(page.items) ? page.items : [];
+      if (offset === 0 && !category) {
+        await writePageCache(cleanPageName, items);
+      }
+      void cacheOfflineMedia(cleanPageName, items).catch((error) => console.warn(`[OfflineMediaCache] تعذر تجهيز ${cleanPageName} دون إنترنت:`, error?.message || error));
+      return { ...page, items: await hydrateOfflineMedia(items) };
+    }
+
     const items = Array.isArray(result) ? result : result && typeof result === 'object' ? [result] : [];
     await writePageCache(cleanPageName, items);
     void cacheOfflineMedia(cleanPageName, items).catch((error) => console.warn(`[OfflineMediaCache] تعذر تجهيز ${cleanPageName} دون إنترنت:`, error?.message || error));
@@ -71,7 +98,7 @@ export const fetchPageData = async (pageName) => {
     return result;
   } catch (error) {
     console.error(`[Data Service] خطأ في جلب صفحة [${cleanPageName}]:`, error);
-    if (cached) {
+    if (cached && (!paginated || (offset === 0 && !category))) {
       console.warn(`[Data Service] استخدام النسخة المحفوظة محليًا لصفحة [${cleanPageName}].`);
       return cached.items;
     }
