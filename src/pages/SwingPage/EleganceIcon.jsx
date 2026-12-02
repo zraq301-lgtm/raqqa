@@ -4,6 +4,9 @@ import { Share } from '@capacitor/share';
 // استيراد الخدمة المحلية النظيفة التي تفضلها
 import { fetchPageData } from '../../services/adminService';
 import VideoPlayer from '../../components/VideoTools';
+import AlanaqaGallery from '../../components/AlanaqaGallery';
+import alanaqaManifest from '../../data/alanaqa-manifest.json';
+import { translateHtmlBlocks } from '../../services/translationService';
 
 const EleganceSection = () => {
   const [articles, setArticles] = useState([]);
@@ -87,8 +90,22 @@ const EleganceSection = () => {
           };
         });
 
-        // ترتيب المنشورات لعرض الأحدث في الأعلى
-        setArticles(formattedPosts.reverse());
+        // ترتيب المنشورات لعرض الأحدث في الأعلى، ثم تعريب النصوص الإنجليزية الظاهرة بالخلفية.
+        const orderedPosts = formattedPosts.reverse();
+        setArticles(orderedPosts);
+        void translateHtmlBlocks(orderedPosts.flatMap((post) => [post.title.rendered, post.content.rendered]))
+          .then((translatedBlocks) => {
+            const translatedById = new Map();
+            orderedPosts.forEach((post, index) => {
+              translatedById.set(post.id, {
+                ...post,
+                title: { ...post.title, rendered: translatedBlocks[index * 2] },
+                content: { ...post.content, rendered: translatedBlocks[index * 2 + 1] },
+              });
+            });
+            setArticles((current) => current.map((post) => translatedById.get(post.id) || post));
+          })
+          .catch((error) => console.warn('[AITranslation] تعذرت ترجمة منشورات الأناقة.', error?.message || error));
       }
     } catch (error) {
       console.error("Fetch Error in Interface:", error);
@@ -138,15 +155,14 @@ const EleganceSection = () => {
     }
   };
 
-  if (loading) return <div className="loading-screen">لحظات من الأناقة...</div>;
-
   return (
     <div className="main-wrapper" dir="rtl">
       <div className="fixed-welcome">✨ مرحبا بك في عالم الأمومة ✨</div>
 
       <div className="container">
+        <AlanaqaGallery fallbackItems={alanaqaManifest.items} />
         {articles.length === 0 ? (
-          <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '50px', fontFamily: 'Tajawal' }}>لا توجد منشورات حالياً في هذا القسم</div>
+          <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '30px', fontFamily: 'Tajawal' }}>{loading ? 'لحظات من الأناقة...' : 'لا توجد منشورات حالياً في هذا القسم'}</div>
         ) : (
           articles.map((post) => {
             const featuredImage = post.featuredImage;
