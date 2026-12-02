@@ -7,7 +7,6 @@ import VideoPlayer from '../../components/VideoTools';
 import TrainingExperience from '../../components/TrainingExperience';
 import TrainingLinksSection from '../../components/TrainingLinksSection';
 
-
 const normalizeTextStyle = (rawStyle) => {
   const style = rawStyle && typeof rawStyle === 'object' ? rawStyle : {};
   const size = Number.parseFloat(style.fontSize);
@@ -163,12 +162,6 @@ const PassionsCrafts = () => {
   return (
     <div className="main-wrapper" dir="rtl">
 
-      {/* الترحيب الثابت المخصص والمميز بإطاره الأبيض الشفاف */}
-      <div className="fixed-welcome">
-        <div className="welcome-border">
-          ✨ مرحباً بكِ في عالم الحِرف.. حيث نُحوّل شغف يديكِ إلى بصمةِ إتقان لا تشبه أحداً. ✨
-        </div>
-      </div>
 
       <div className="container">
         <TrainingLinksSection section={PAGE_NAME} />
@@ -245,10 +238,7 @@ const PassionsCrafts = () => {
         @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;500;700&display=swap');
         body { font-family: 'Tajawal', sans-serif; background-color: #fdf8f5; margin: 0; padding: 0; }
 
-        .fixed-welcome { position: fixed; top: 0; left: 0; right: 0; background: #b08968; padding: 10px; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        .welcome-border { border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 12px; padding: 8px 15px; color: white; text-align: center; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.5px; line-height: 1.4; }
-
-        .container { display: flex; flex-direction: column; align-items: center; padding: 110px 10px 100px; }
+        .container { display: flex; flex-direction: column; align-items: center; padding: 24px 10px 100px; }
 
         .card { background: #ffffff; max-width: 500px; width: 95%; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.06); margin-bottom: 30px; border: 1px solid #f0e6e0; position: relative; }
 

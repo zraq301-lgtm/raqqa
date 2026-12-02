@@ -40,6 +40,8 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Build Web Bundle
+        env:
+          VITE_OTA_ENABLED: 'true'
         run: npm run build
 
       - name: Build and update AI gateway code only

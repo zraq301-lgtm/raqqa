@@ -153,10 +153,6 @@ const EleganceSection = () => {
   return (
     <div className="main-wrapper" dir="rtl">
 
-      {/* الترحيب الثابت */}
-      <div className="fixed-welcome">
-        ✨ مرحبا بك في عالم الأمومة ✨
-      </div>
 
       <div className="container">
         {articles.length === 0 ? (
@@ -252,18 +248,9 @@ const EleganceSection = () => {
           -webkit-font-smoothing: antialiased;
         }
 
-        .fixed-welcome {
-          position: fixed; top: 0; left: 0; right: 0;
-          background: #b08968; color: white;
-          text-align: center; padding: 14px 0;
-          font-size: 1.05rem; font-weight: 700;
-          z-index: 1000; box-shadow: 0 3px 12px rgba(0,0,0,0.08);
-          font-family: 'Tajawal', sans-serif;
-        }
-
         .container {
           display: flex; flex-direction: column; align-items: center;
-          padding: 80px 16px 100px;
+          padding: 24px 16px 100px;
           width: 100%;
           box-sizing: border-box;
         }

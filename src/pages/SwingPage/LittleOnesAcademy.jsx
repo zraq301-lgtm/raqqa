@@ -7,7 +7,6 @@ import VideoPlayer from '../../components/VideoTools';
 import TrainingExperience from '../../components/TrainingExperience';
 import TrainingLinksSection from '../../components/TrainingLinksSection';
 
-
 const normalizeTextStyle = (rawStyle) => {
   const style = rawStyle && typeof rawStyle === 'object' ? rawStyle : {};
   const size = Number.parseFloat(style.fontSize);
@@ -163,10 +162,6 @@ const LittleOnesAcademy = () => {
   return (
     <div className="main-wrapper" dir="rtl">
 
-      {/* الترحيب الثابت المخصص لقسم أكاديمية الصغار */}
-      <div className="fixed-welcome">
-        ✨ عالم طفلكِ يبدأ من هنا.. خطوات مدروسة، وأفكار ملهمة لبناء جيل مبدع، واعي، ومستعد للمستقبل. ✨
-      </div>
 
       <div className="container">
         <TrainingLinksSection section={PAGE_NAME} />
@@ -243,14 +238,7 @@ const LittleOnesAcademy = () => {
         @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;500;700&display=swap');
         body { font-family: 'Tajawal', sans-serif; background-color: #fdf8f5; margin: 0; padding: 0; }
 
-        .fixed-welcome {
-          position: fixed; top: 0; left: 0; right: 0;
-          background: #b08968; color: white; text-align: center;
-          padding: 12px 15px; font-size: 0.95rem; font-weight: 700;
-          z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.1); line-height: 1.5;
-        }
-
-        .container { display: flex; flex-direction: column; align-items: center; padding: 90px 10px 100px; }
+        .container { display: flex; flex-direction: column; align-items: center; padding: 24px 10px 100px; }
 
         .card { background: #ffffff; max-width: 500px; width: 95%; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.06); margin-bottom: 30px; border: 1px solid #f0e6e0; position: relative; }
 

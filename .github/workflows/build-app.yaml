@@ -28,6 +28,7 @@ jobs:
       HAS_FIREBASE_ANDROID: ${{ secrets.FIREBASE_ANDROID_JSON_BASE64 != '' }}
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       VITE_ADMOB_ENABLED: ${{ inputs.enable_admob == true && 'true' || 'false' }}
+      VITE_OTA_ENABLED: 'true'
       MINIMAL_NATIVE: ${{ inputs.minimal_native == true && 'true' || 'false' }}
       DISABLE_MINIFY: ${{ inputs.disable_minify == true && 'true' || 'false' }}
     steps:
