@@ -2,6 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { getAdminApiToken, getAppTheme, saveAppTheme } from '../services/adminService';
 import AdminTokenField from '../components/AdminTokenField';
 
+const facebookPageHosts = new Set(['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me', 'www.fb.me']);
+
+function isValidFacebookPageUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && facebookPageHosts.has(url.hostname.toLowerCase()) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 const defaults = {
   primaryColor: '#e94d7b',
   accentColor: '#c93764',
@@ -34,6 +45,7 @@ const defaults = {
     'swing.HomeCorners': { label: 'زوايا المنزل', icon: '🏡' },
     'swing.SoulsLounge': { label: 'رواق الأرواح', icon: '🌙' },
     'swing.LittleOnesAcademy': { label: 'أكاديمية الصغار', icon: '🧸' },
+    __socialLinks: { facebookPageUrl: '' },
   },
   celebration: { type: 'none', endAt: null },
 };
@@ -122,7 +134,19 @@ export default function ThemeManager() {
     }
   };
 
-  const saveDesign = () => persist(settings, 'تم حفظ ألوان التطبيق وخلفيته وخطه وأسماء وأيقونات الصفحات.');
+  const saveDesign = () => {
+    const facebookPageUrl = String(settings.pages?.__socialLinks?.facebookPageUrl || '').trim();
+    if (facebookPageUrl && !isValidFacebookPageUrl(facebookPageUrl)) {
+      setMessage({ type: 'error', text: 'أدخلي رابط HTTPS صالحًا من facebook.com أو fb.me.' });
+      return;
+    }
+    const next = {
+      ...settings,
+      pages: { ...settings.pages, __socialLinks: { ...(settings.pages?.__socialLinks || {}), facebookPageUrl } },
+    };
+    setSettings(next);
+    persist(next, 'تم حفظ ألوان التطبيق ومظهره وأسماء الصفحات ورابط التواصل.');
+  };
   const startCelebration = () => {
     if (settings.celebration.type === 'none') {
       setMessage({ type: 'error', text: 'اختاري نوع المؤثرات أولًا.' });
@@ -220,6 +244,28 @@ export default function ThemeManager() {
               <button className="primary-button" type="button" disabled={saving} onClick={startCelebration}>{saving ? 'جارٍ الحفظ…' : 'بدء احتفال اليوم'}</button>
               <button className="secondary-button" type="button" disabled={saving} onClick={stopCelebration}>إيقاف المؤثرات</button>
             </div>
+          </section>
+          <section className="admin-card">
+            <h3>روابط التواصل</h3>
+            <p className="card-description">يظهر زر «تواصل معنا» في ملف البروفايل ويفتح صفحة رِقّة على فيسبوك. اتركي الحقل فارغًا لتعطيل الزر إلى أن تضيفي الرابط.</p>
+            <label className="field" htmlFor="facebook-page-url">
+              <span>رابط صفحة فيسبوك لرِقّة</span>
+              <input
+                id="facebook-page-url"
+                type="url"
+                dir="ltr"
+                maxLength={300}
+                value={settings.pages.__socialLinks?.facebookPageUrl || ''}
+                onChange={(event) => setSettings((current) => ({
+                  ...current,
+                  pages: {
+                    ...current.pages,
+                    __socialLinks: { ...(current.pages?.__socialLinks || {}), facebookPageUrl: event.target.value },
+                  },
+                }))}
+                placeholder="https://www.facebook.com/YourPage"
+              />
+            </label>
           </section>
           <button className="primary-button theme-save-button" type="button" disabled={saving} onClick={saveDesign}>{saving ? 'جارٍ الحفظ…' : 'حفظ إعدادات المظهر'}</button>
         </>

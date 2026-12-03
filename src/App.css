@@ -291,6 +291,10 @@ body {
 .profile-mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px !important; }
 .profile-privacy-link { display:block; margin-top:14px; padding-top:13px; border-top:1px solid #f1dbe6; color:#9b3f6a; font-size:13px; font-weight:800; text-decoration:none; text-align:center; }
 .profile-privacy-link:hover, .profile-privacy-link:focus-visible { color:#6e2b4d; text-decoration:underline; }
+.profile-contact-link { display:block; width:100%; margin-top:12px; padding:12px 16px; border:0; border-radius:14px; background:linear-gradient(135deg,#e94d7b,#c93764); color:#fff; font:inherit; font-weight:800; text-align:center; text-decoration:none; cursor:pointer; }
+.profile-contact-link:hover, .profile-contact-link:focus-visible { background:linear-gradient(135deg,#d94370,#ad2f57); color:#fff; }
+.profile-contact-link--disabled, .profile-contact-link--disabled:hover { background:#eadde3; color:#897681; cursor:not-allowed; }
+.profile-contact-note { display:block; margin-top:7px; color:#9b6a82; font-size:12px; text-align:center; }
 @media (max-width:600px) { .profile-editor-full { max-height:calc(100vh - 20px); padding:20px 16px; border-radius:20px; } .profile-account-table div { align-items:flex-start; flex-direction:column; gap:4px; } .profile-account-table b { text-align:right; } }
 /* قسم صحتك: شريط بطاقات أفقي يشبه الإعلانات المتجاورة */
 .health-page { min-height:100%; padding:7px 0 16px; background:linear-gradient(180deg,#fff8fb 0%,#fff 55%); overflow:hidden; }

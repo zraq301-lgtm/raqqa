@@ -7,7 +7,7 @@ const defaultSettings = {
   backgroundColor: '#fff8fa',
   fontFamily: 'Tajawal',
   branding: { enabled: true, name: 'رِقّة', color: '#b12a68', fontFamily: 'Tajawal', fontSize: '32px', fontWeight: '800', letterSpacing: '0px' },
-  pages: {},
+  pages: { __socialLinks: { facebookPageUrl: '' } },
   celebration: { type: 'none', endAt: null },
   healthAdCard: {
     enabled: true,
@@ -27,6 +27,10 @@ function safeSettings(payload) {
   const remoteBranding = settings.branding && typeof settings.branding === 'object'
     ? settings.branding
     : settings.pages?.__branding;
+  const remotePages = settings.pages && typeof settings.pages === 'object' ? settings.pages : {};
+  const remoteSocialLinks = remotePages.__socialLinks && typeof remotePages.__socialLinks === 'object'
+    ? remotePages.__socialLinks
+    : {};
   const branding = remoteBranding && typeof remoteBranding === 'object'
     ? { ...defaultSettings.branding, ...remoteBranding }
     : { ...defaultSettings.branding };
@@ -35,7 +39,11 @@ function safeSettings(payload) {
   return {
     ...defaultSettings,
     ...settings,
-    pages: settings.pages && typeof settings.pages === 'object' ? settings.pages : {},
+    pages: {
+      ...defaultSettings.pages,
+      ...remotePages,
+      __socialLinks: { ...defaultSettings.pages.__socialLinks, ...remoteSocialLinks },
+    },
     branding,
     celebration: settings.celebration && typeof settings.celebration === 'object' ? settings.celebration : defaultSettings.celebration,
     healthAdCard: settings.healthAdCard && typeof settings.healthAdCard === 'object'

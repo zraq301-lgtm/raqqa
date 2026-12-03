@@ -1,8 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getProfile, updateProfile, uploadAvatar } from '../services/profileApi';
 import { signOut } from '../services/authService';
+import { useAppTheme } from './AppThemeProvider';
+
+const facebookPageHosts = new Set(['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me', 'www.fb.me']);
+
+function getSafeFacebookPageUrl(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    return url.protocol === 'https:' && facebookPageHosts.has(url.hostname.toLowerCase()) && !url.username && !url.password
+      ? url.href
+      : '';
+  } catch {
+    return '';
+  }
+}
 
 export default function ProfileEditor({ user, onUpdated, onClose }) {
+  const appTheme = useAppTheme();
+  const facebookPageUrl = getSafeFacebookPageUrl(appTheme.pages?.__socialLinks?.facebookPageUrl);
   const [profile, setProfile] = useState(user || {});
   const [name, setName] = useState(user?.display_name || user?.displayName || user?.firebaseUser?.displayName || '');
   const [username, setUsername] = useState(user?.username_slug || '');
@@ -99,6 +115,14 @@ export default function ProfileEditor({ user, onUpdated, onClose }) {
         <a className="profile-privacy-link" href="privacy-policy.html">
           قراءة سياسة الخصوصية
         </a>
+        {facebookPageUrl ? (
+          <a className="profile-contact-link" href={facebookPageUrl} target="_blank" rel="noopener noreferrer">تواصل معنا</a>
+        ) : (
+          <div>
+            <button className="profile-contact-link profile-contact-link--disabled" type="button" disabled title="أضيفي رابط صفحة فيسبوك من لوحة الإدارة">تواصل معنا</button>
+            <small className="profile-contact-note">يُفعّل الزر بعد إضافة رابط صفحة رِقّة على فيسبوك من لوحة الإدارة.</small>
+          </div>
+        )}
       </div>
       {message && <p className="profile-editor-message">{message}</p>}
       <button className="profile-save-button" onClick={save} disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ التغييرات'}</button>
