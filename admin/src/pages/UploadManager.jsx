@@ -32,6 +32,8 @@ const videoCategories = [
   { value: 'intimacy', label: 'أسرار الفراش' },
 ];
 
+const normalizeContentPageName = (value) => String(value ?? '').replace(/[\'"]/g, '').trim();
+
 export default function UploadManager() {
   const [targetPage, setTargetPage] = useState(defaultTargetPage);
   const [contentType, setContentType] = useState('video');
@@ -59,6 +61,8 @@ export default function UploadManager() {
   const [listError, setListError] = useState('');
   const [partialStores, setPartialStores] = useState([]);
   const [deletingId, setDeletingId] = useState('');
+  const [contentPageFilter, setContentPageFilter] = useState('');
+  const [contentSearch, setContentSearch] = useState('');
 
   const refresh = useCallback(async () => {
     try {
@@ -76,6 +80,31 @@ export default function UploadManager() {
     window.addEventListener('raqqa-admin-token-saved', reload);
     return () => window.removeEventListener('raqqa-admin-token-saved', reload);
   }, [refresh]);
+
+  const contentPageCounts = React.useMemo(() => {
+    const counts = new Map();
+    items.forEach((item) => {
+      const pageName = normalizeContentPageName(item.pageName);
+      counts.set(pageName, (counts.get(pageName) || 0) + 1);
+    });
+    return counts;
+  }, [items]);
+  const extraPageNames = React.useMemo(() => {
+    const knownPageNames = new Set(contentPageGroups.flatMap((group) => group.options.map((option) => option.value)));
+    return [...contentPageCounts.keys()]
+      .filter((pageName) => pageName && !knownPageNames.has(pageName))
+      .sort((first, second) => first.localeCompare(second, 'ar'));
+  }, [contentPageCounts]);
+  const filteredItems = React.useMemo(() => {
+    const search = contentSearch.trim().toLocaleLowerCase();
+    return items.filter((item) => {
+      const pageName = normalizeContentPageName(item.pageName);
+      if (contentPageFilter && pageName !== contentPageFilter) return false;
+      if (!search) return true;
+      const searchableText = `${item.article?.title || ''} ${item.id || ''}`.toLocaleLowerCase();
+      return searchableText.includes(search);
+    });
+  }, [items, contentPageFilter, contentSearch]);
 
   const updateTrainingCard = (index, field, value) => setTrainingCards((current) => current.map((card, cardIndex) => cardIndex === index ? { ...card, [field]: value } : card));
   const updateTrainingChoice = (cardIndex, choiceIndex, value) => setTrainingCards((current) => current.map((card, index) => index === cardIndex ? { ...card, choices: card.choices.map((choice, index2) => index2 === choiceIndex ? value : choice) } : card));
@@ -144,10 +173,15 @@ export default function UploadManager() {
 
   const deleteItem = async (item) => {
     const name = item.article?.title?.trim() || 'هذا المحتوى';
-    if (!window.confirm(`هل تريد حذف «${name}» من قسم ${pageLabelByName[item.pageName] || item.pageName}؟`)) return;
+    const pageName = normalizeContentPageName(item.pageName);
+    if (!pageName) {
+      setMessage({ type: 'error', text: 'تعذر حذف المحتوى لأن الصفحة المرتبط بها غير محددة.' });
+      return;
+    }
+    if (!window.confirm(`هل تريد حذف «${name}» من قسم ${pageLabelByName[pageName] || pageName}؟`)) return;
     setDeletingId(item.id); setMessage(null);
     try {
-      const result = await deletePageDataById(item.pageName, item.id);
+      const result = await deletePageDataById(pageName, item.id);
       if (!result?.success) throw new Error(result?.message || 'تعذر حذف المحتوى.');
       setMessage({ type: 'success', text: `تم حذف «${name}».` }); await refresh();
     } catch (error) { setMessage({ type: 'error', text: error.message || 'فشل حذف المحتوى.' }); }
@@ -191,9 +225,15 @@ export default function UploadManager() {
         <button className="primary-button" type="submit" disabled={loading}>{loading ? 'جارٍ النشر…' : 'نشر المحتوى'}</button>
       </form>
     </section>
-    <section className="admin-card"><h3>كل المحتوى المنشور</h3><p className="card-description">تظهر هنا عناصر Neon وD1؛ مصدر التخزين مكتوب بجانب كل عنصر.</p>
+    <section className="admin-card">
+      <h3>المحتوى المنشور</h3><p className="card-description">اختاري الصفحة أو الأيقونة لعرض محتواها فقط؛ مصدر التخزين مكتوب بجانب كل عنصر.</p>
+      <div className="form-grid content-list-filters">
+        <div className="field"><label htmlFor="content-page-filter">تصفية حسب الصفحة أو الأيقونة</label><select id="content-page-filter" value={contentPageFilter} onChange={(event) => setContentPageFilter(event.target.value)}><option value="">كل الصفحات ({items.length})</option>{contentPageGroups.map((group) => <optgroup key={group.label} label={group.label}>{group.options.map((option) => <option key={option.value} value={option.value}>{option.label} ({contentPageCounts.get(option.value) || 0})</option>)}</optgroup>)}{extraPageNames.length > 0 && <optgroup label="صفحات أخرى في الباك اند">{extraPageNames.map((pageName) => <option key={pageName} value={pageName}>{pageName} ({contentPageCounts.get(pageName) || 0})</option>)}</optgroup>}</select></div>
+        <div className="field"><label htmlFor="content-list-search">بحث داخل المحتوى المعروض</label><input id="content-list-search" type="search" value={contentSearch} onChange={(event) => setContentSearch(event.target.value)} placeholder="العنوان أو معرّف المحتوى" /></div>
+      </div>
+      <div className="content-list-meta"><p className="content-list-summary" role="status" aria-live="polite">عدد النتائج: {filteredItems.length} من {items.length}</p>{(contentPageFilter || contentSearch) && <button className="secondary-button" type="button" onClick={() => { setContentPageFilter(''); setContentSearch(''); }}>عرض كل المحتوى</button>}</div>
       {partialStores.length > 0 && <div className="notice error">تعذر الاتصال بـ {partialStores.join(' و ')}؛ القائمة الحالية جزئية.</div>}
-      {listLoading ? <div className="empty-state">جارٍ تحميل المحتوى…</div> : listError ? <div className="notice error">{listError}</div> : items.length === 0 ? <div className="empty-state">لا يوجد محتوى نشط حاليًا.</div> : <div className="active-list">{items.map((item) => <article className="active-item" key={`${item.pageName}-${item.id}`}><div className="active-item-main"><strong>{item.article?.title?.trim() || 'محتوى بدون عنوان'}</strong><small>{pageLabelByName[item.pageName] || item.pageName} · {mediaType(item)}{itemCategory(item)} · التخزين: {storageLabel(item)}</small></div><button className="danger-button" type="button" onClick={() => deleteItem(item)} disabled={Boolean(deletingId)}>{deletingId === item.id ? 'جارٍ الحذف…' : 'حذف'}</button></article>)}</div>}
+      {listLoading ? <div className="empty-state">جارٍ تحميل المحتوى…</div> : listError ? <div className="notice error">{listError}</div> : filteredItems.length === 0 ? <div className="empty-state">{items.length === 0 ? 'لا يوجد محتوى نشط حاليًا.' : 'لا توجد نتائج في الصفحة أو البحث المحدد.'}</div> : <div className="active-list">{filteredItems.map((item) => <article className="active-item" key={`${item.pageName}-${item.id}`}><div className="active-item-main"><strong>{item.article?.title?.trim() || 'محتوى بدون عنوان'}</strong><small>{pageLabelByName[normalizeContentPageName(item.pageName)] || item.pageName || 'صفحة غير محددة'} · {mediaType(item)}{itemCategory(item)} · التخزين: {storageLabel(item)}</small></div><button className="danger-button" type="button" onClick={() => deleteItem(item)} disabled={Boolean(deletingId) || !normalizeContentPageName(item.pageName)} title={!normalizeContentPageName(item.pageName) ? 'لا يمكن حذف العنصر قبل تحديد صفحته' : undefined}>{deletingId === item.id ? 'جارٍ الحذف…' : 'حذف'}</button></article>)}</div>}
     </section>
     <details className="advanced-tools"><summary>خيارات متقدمة: الحذف بمعرّف أو رابط</summary><p className="subtle">يُحذف العنصر من القسم المحدد أعلاه باستخدام المعرّف أو الرابط.</p><form className="admin-form" onSubmit={deleteManual}><div className="field"><label htmlFor="manual-delete-id">المعرّف أو الرابط</label><input id="manual-delete-id" value={manualId} onChange={(e) => setManualId(e.target.value)} placeholder="معرّف المحتوى أو رابطه" /></div><button className="danger-button" type="submit" disabled={manualLoading || !manualId.trim()}>{manualLoading ? 'جارٍ الحذف…' : 'حذف يدوي'}</button></form></details>
   </div>;

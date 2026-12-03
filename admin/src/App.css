@@ -30,3 +30,7 @@
 .page-content{padding-bottom:18px}
 @media(max-width:600px){.admin-nav-grid{width:calc(100% - 24px);grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:8px}.admin-nav-grid .nav-item{min-height:70px;padding:10px 6px;font-size:11px}.page-content{padding-bottom:12px}}
 @media(min-width:900px){.admin-nav-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+
+.content-list-filters{margin:15px 0 8px}.content-list-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 14px}.content-list-summary{margin:0;color:var(--muted);font-size:12px}
+@media(max-width:600px){.content-list-meta{align-items:stretch;flex-direction:column}.content-list-meta .secondary-button{width:100%}}
