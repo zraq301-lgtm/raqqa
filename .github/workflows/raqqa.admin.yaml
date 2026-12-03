@@ -5,7 +5,8 @@ on:
     branches:
       - main
     paths:
-      - 'admin/**' # يعمل الأكشن فقط عند تعديل مجلد الأدمن
+      - 'admin/**'
+      - '.github/workflows/raqqa.admin.yaml'
   workflow_dispatch:
     inputs:
       build_android:
@@ -232,6 +233,17 @@ jobs:
             Native compatibility: 1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy Admin Web to Cloudflare Pages
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 36c22f2763684e47f753785acf50f1cf
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 pages deploy admin/dist_web \
+            --project-name=raqqa-admin \
+            --branch=main \
+            --commit-hash="$GITHUB_SHA" \
+            --commit-message="$GITHUB_SHA"
 
       # --- رفع الملفات الموقعة فقط كملفات قابلة للتثبيت ---
       - name: 11. Upload Signed Admin APK
