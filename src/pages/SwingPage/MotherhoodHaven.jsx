@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Share } from '@capacitor/share';
 import { fetchPageData } from '../../services/adminService';
 import VideoPlayer from '../../components/VideoTools';
+import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 const EleganceSection = () => {
   const [articles, setArticles] = useState([]);
@@ -155,16 +156,17 @@ const EleganceSection = () => {
 
 
       <div className="container">
+        <SwingContentIndex items={articles} scope={PAGE_NAME} />
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '50px', fontFamily: 'Tajawal' }}>لا توجد منشورات حالياً</div>
         ) : (
-          articles.map((post) => {
+          articles.map((post, index) => {
             const featuredImage = post.featuredImage;
             const featuredVideo = post.featuredVideo;
             const isVideoYouTube = post.isVideoYouTube;
 
             return (
-              <div key={post.id} className="article-container">
+              <div id={getSwingMaterialId(PAGE_NAME, post, index)} tabIndex={-1} key={post.id} className="article-container">
                 {/* 🎯 إضافة الكلاس الديناميكي media-only-card إذا كان الكارت يحتوي على ميديا فقط لتقليل الارتفاع تلقائياً */}
                 <div className={`card ${post.isMediaOnly ? 'media-only-card' : ''}`}>
 

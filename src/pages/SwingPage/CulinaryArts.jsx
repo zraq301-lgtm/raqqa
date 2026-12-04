@@ -3,6 +3,7 @@ import axios from 'axios';
 import styled, { keyframes } from 'styled-components';
 import { Search, Play, Star, Coffee, Fish, Beef, Pizza, IceCream, Utensils, Loader2 } from 'lucide-react';
 import PublishedPageContent from '../../components/PublishedPageContent';
+import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 const API_BASE = "https://www.themealdb.com/api/json/v1/1";
 
@@ -101,9 +102,11 @@ const RaqqaArabicKitchen = () => {
       {loading ? (
         <LoadingBox><Loader2 className="spin" size={40} /> جاري جلب الوصفات...</LoadingBox>
       ) : (
+        <>
+        <SwingContentIndex items={meals} scope="culinary-recipes" />
         <RecipesGrid>
           {meals.map((meal, index) => (
-            <RecipeCard key={meal.idMeal} delay={index * 0.1}>
+            <RecipeCard id={getSwingMaterialId('culinary-recipes', meal, index)} className="swing-index-target" tabIndex={-1} key={meal.idMeal} delay={index * 0.1}>
               <ImageWrapper>
                 <img src={meal.strMealThumb} alt={meal.strMeal} />
                 <Badge>{translateTag(meal.strCategory) || 'وصفة مختارة'}</Badge>
@@ -119,6 +122,7 @@ const RaqqaArabicKitchen = () => {
             </RecipeCard>
           ))}
         </RecipesGrid>
+        </>
       )}
       <PublishedPageContent pageNames={['فنون الطهي']} title="محتوى فنون الطهي المنشور" />
     </PageContainer>

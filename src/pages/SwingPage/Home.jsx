@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { MessageCircle, Send, Share2, ImagePlus, RefreshCw, Heart, Star, Link2, X } from 'lucide-react';
 import { getFirebaseIdToken } from '../../services/authService';
 import PublishedPageContent from '../../components/PublishedPageContent';
+import SwingContentIndex from '../../components/SwingContentIndex';
 import PrivateAssistantWidget from '../../components/PrivateAssistantWidget';
 import VideoPlayer from '../../components/VideoTools';
 
@@ -235,13 +236,20 @@ export default function Home({ user }) {
       </form>
       {error && <div className="room-message error" role="alert">{error}</div>}{notice && <div className="room-message success" role="status">{notice}</div>}
       <div className="feed-title"><h2>حديث المجتمع</h2><button className="refresh-button" type="button" onClick={loadPosts}><RefreshCw size={15} /> تحديث</button></div>
+      <SwingContentIndex
+        items={posts}
+        scope="community-posts"
+        getTitle={(post, index) => post.content?.trim().split(/\s+/).slice(0, 8).join(' ') || `مشاركة ${index + 1}`}
+        getSearchText={(post, title) => [title, post.content, getAuthor(post), getMediaUrl(post)].join(' ')}
+        getTargetId={(post) => `post-${post.id}`}
+      />
       {loading ? <div className="room-empty">جارٍ تحميل المشاركات…</div> : posts.length === 0 ? <div className="room-empty">لا توجد مشاركات بعد. كوني أول من يبدأ الحديث.</div> : posts.map((post) => {
         const media = getMediaUrl(post);
         const reactions = post.reactions || {};
         const heartCount = post.heart_count ?? post.hearts_count ?? reactions.heart ?? (Array.isArray(post.reactions) ? post.reactions.filter((item) => item.reaction_type === 'heart').length : 0);
         const starCount = post.star_count ?? post.stars_count ?? reactions.star ?? (Array.isArray(post.reactions) ? post.reactions.filter((item) => item.reaction_type === 'star').length : 0);
         const comments = commentsByPost[post.id] || [];
-        return <article className="post-card" id={`post-${post.id}`} key={post.id}>
+        return <article className="post-card" id={`post-${post.id}`} tabIndex={-1} key={post.id}>
           <div className="post-header"><span className="post-avatar">{post.author_photo_url || post.photo_url ? <img className="post-avatar" src={post.author_photo_url || post.photo_url} alt="" /> : getAuthor(post).slice(0, 1)}</span><div className="post-author"><strong>{getAuthor(post)}</strong><time>{getTime(post.created_at || post.createdAt || post.published_at)}</time></div></div>
           {post.content && <p className="post-content">{post.content}</p>}
           {media && <div className="post-media"><MediaView url={media} type={post.media_type} /></div>}

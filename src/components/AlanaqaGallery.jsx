@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { translateTexts } from '../services/translationService';
+import SwingContentIndex, { getSwingMaterialId } from './SwingContentIndex';
 
 const API = 'https://api.openverse.org/v1/images/';
-const TIMEOUT_MS = 7000;
+const TIMEOUT_MS = 15000;
 const PAGE_SIZE = 20;
+const CACHE_KEY = 'raqqa_alanaqa_openverse_cache_v1';
 const DEFAULT_QUERIES = ['hijab fashion', 'modest fashion', 'hijab style'];
 const AR_LICENSE = {
   cc0: 'CC0 — ملك عام',
@@ -11,6 +13,26 @@ const AR_LICENSE = {
   by: 'CC BY — مع النسبة',
   'by-sa': 'CC BY-SA — مع النسبة والمشاركة بالمثل',
 };
+
+function readOpenverseCache() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+    return Array.isArray(cached?.items) ? cached.items : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOpenverseCache(items) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), items: items.slice(0, 60) }));
+    }
+  } catch {
+    // Keep showing API results even when storage is unavailable or full.
+  }
+}
 
 function normalizeApiItem(item) {
   return {
@@ -78,7 +100,7 @@ export default function AlanaqaGallery({
   title = 'أيقونة الأناقة',
   subtitle = 'إطلالات محتشمة وأفكار أنيقة للحجاب',
 }) {
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(readOpenverseCache);
   const [mode, setMode] = useState('loading');
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
@@ -88,32 +110,28 @@ export default function AlanaqaGallery({
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const batches = await Promise.all(queries.map((query) => fetchOpenverse(query, nextPage, controller.signal)));
+      const responses = await Promise.allSettled(queries.map((query) => fetchOpenverse(query, nextPage, controller.signal)));
       clearTimeout(timer);
+      const failedCount = responses.filter((response) => response.status === 'rejected').length;
+      const fresh = responses
+        .filter((response) => response.status === 'fulfilled')
+        .flatMap((response) => response.value);
+      if (!fresh.length) {
+        const failure = responses.find((response) => response.status === 'rejected');
+        throw failure?.reason || new Error('empty');
+      }
       const seen = new Set();
-      const fresh = batches.flat().filter((item) => {
+      const previousItems = nextPage === 1 ? [] : readOpenverseCache();
+      const combined = [...previousItems, ...fresh].filter((item) => {
         const key = item.source.page_url || item.image;
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
-      if (!fresh.length) throw new Error('empty');
-      let combined = fresh;
-      setItems((previous) => {
-        const all = nextPage === 1 ? fresh : [...previous, ...fresh];
-        const unique = [];
-        const keys = new Set();
-        for (const item of all) {
-          const key = item.source.page_url || item.image;
-          if (keys.has(key)) continue;
-          keys.add(key);
-          unique.push(item);
-        }
-        combined = unique;
-        return unique;
-      });
+      setItems(combined);
+      writeOpenverseCache(combined);
       setMode('live');
-      setError(null);
+      setError(failedCount ? 'partial' : null);
       void translateGalleryItems(combined).then((translatedItems) => setItems((current) => {
         const byId = new Map(translatedItems.map((item) => [item.id, item]));
         return current.map((item) => byId.get(item.id) || item);
@@ -121,11 +139,19 @@ export default function AlanaqaGallery({
     } catch (requestError) {
       clearTimeout(timer);
       setError(requestError?.name === 'AbortError' ? 'timeout' : requestError?.message || 'network');
-      if (fallbackItems.length) {
+      if (nextPage > 1) {
+        setMode('live');
+      } else if (readOpenverseCache().length) {
+        setItems(readOpenverseCache());
+        setMode('cached');
+      } else if (fallbackItems.length) {
         const savedItems = fallbackItems.map((item) => ({ ...item }));
         setItems(savedItems);
         setMode('saved');
-        void translateGalleryItems(savedItems).then(setItems);
+        void translateGalleryItems(savedItems).then((translatedItems) => setItems((current) => {
+          const byId = new Map(translatedItems.map((item) => [item.id, item]));
+          return current.map((item) => byId.get(item.id) || item);
+        }));
       } else {
         setItems([]);
         setMode('empty');
@@ -156,18 +182,26 @@ export default function AlanaqaGallery({
         <div className="alanaqa__eyebrow">إلهام يومي بإطلالة رقيقة</div>
         <h2>{title}</h2>
         <p>{subtitle}</p>
-        {mode === 'saved' && <p className="alanaqa__note">نعرض لكِ الصور المحفوظة لدينا حتى عند ضعف الاتصال.</p>}
+        {mode === 'saved' && <p className="alanaqa__note">تعذر جلب صور جديدة من API الآن؛ نعرض النسخة المضمنة مؤقتًا ويمكنكِ إعادة المحاولة.</p>}
+        {mode === 'cached' && <p className="alanaqa__note">تعذر تحديث المصدر الآن؛ نعرض آخر صور تم جلبها من API.</p>}
+        {mode === 'live' && error === 'partial' && <p className="alanaqa__note">تم جلب الصور من API، لكن بعض استعلامات البحث لم تستجب.</p>}
         {mode === 'empty' && <p className="alanaqa__note">لا توجد صور متاحة الآن. يمكنكِ المحاولة مرة أخرى.</p>}
       </header>
-      {mode === 'loading' && (
+      <SwingContentIndex
+        items={items}
+        scope="elegance-gallery"
+        getTitle={(item, index) => item.title || `إطلالة ${index + 1}`}
+        getSearchText={(item, title) => [title, item.description, item.category, ...(item.tags || [])].join(' ')}
+      />
+      {mode === 'loading' && items.length === 0 && (
         <div className="alanaqa__grid" aria-busy="true" aria-label="جاري تحميل الصور">
           {Array.from({ length: 6 }).map((_, index) => <div className="alanaqa__card alanaqa__skeleton" key={index} />)}
         </div>
       )}
       {items.length > 0 && (
         <div className="alanaqa__grid">
-          {items.map((item) => (
-            <article className="alanaqa__card" key={item.id}>
+          {items.map((item, index) => (
+            <article className="alanaqa__card swing-index-target" id={getSwingMaterialId('elegance-gallery', item, index)} tabIndex={-1} key={item.id}>
               <div className="alanaqa__media">
                 <img
                   src={item.image}

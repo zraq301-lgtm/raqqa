@@ -3,6 +3,7 @@ import { createApi } from 'unsplash-js';
 import styled, { keyframes } from 'styled-components';
 import { Share2, Download, RefreshCcw, X, Heart, MessageCircle, Send } from 'lucide-react';
 import PublishedPageContent from '../../components/PublishedPageContent';
+import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 // استيراد Capacitor Share للمشاركة الأصلية على الأندرويد
 import { Share } from '@capacitor/share';
@@ -230,9 +231,15 @@ const RaqqaLuxuryGallery = () => {
         <p style={{color: '#8c7e74'}}>تصاميم عالمية بين يديك</p>
       </HeaderSection>
 
+      <SwingContentIndex
+        items={photos}
+        scope="home-corners-gallery"
+        getTitle={(photo, index) => photo.alt_description || photo.description || `تصميم ${index + 1}`}
+        getSearchText={(photo, title) => [title, photo.user?.name, ...(photo.tags || []).map((tag) => tag?.title || tag?.name || tag)].join(' ')}
+      />
       <GalleryGrid>
         {photos.map((photo, index) => (
-          <ImageCard key={photo.id} delay={index * 0.1}>
+          <ImageCard id={getSwingMaterialId('home-corners-gallery', photo, index)} className="swing-index-target" tabIndex={-1} key={photo.id} delay={index * 0.1}>
             <img
               src={photo.urls.small}
               alt="Decoration"

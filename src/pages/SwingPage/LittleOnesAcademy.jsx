@@ -6,6 +6,7 @@ import { fetchPageData } from '../../services/adminService';
 import VideoPlayer from '../../components/VideoTools';
 import TrainingExperience from '../../components/TrainingExperience';
 import TrainingLinksSection from '../../components/TrainingLinksSection';
+import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 const normalizeTextStyle = (rawStyle) => {
   const style = rawStyle && typeof rawStyle === 'object' ? rawStyle : {};
@@ -165,16 +166,17 @@ const LittleOnesAcademy = () => {
 
       <div className="container">
         <TrainingLinksSection section={PAGE_NAME} />
+        <SwingContentIndex items={articles} scope={PAGE_NAME} />
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '50px', fontFamily: 'Tajawal' }}>لا توجد منشورات حالياً في هذا القسم</div>
         ) : (
-          articles.map((post) => {
+          articles.map((post, index) => {
             const featuredImage = post.featuredImage;
             const featuredVideo = post.featuredVideo;
             const isVideoYouTube = post.isVideoYouTube;
 
             return (
-              <div key={post.id} className="article-container">
+              <div id={getSwingMaterialId(PAGE_NAME, post, index)} tabIndex={-1} key={post.id} className="article-container">
                 <div className={`card ${post.isMediaOnly ? 'media-only-card' : ''}`}>
 
                   <div className="card-header-title">

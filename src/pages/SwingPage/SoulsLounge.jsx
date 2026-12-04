@@ -4,6 +4,7 @@ import { Share } from '@capacitor/share';
 // استيراد الخدمة الموحدة النظيفة لجلب البيانات من السيرفر
 import { fetchPageData } from '../../services/adminService';
 import VideoPlayer from '../../components/VideoTools';
+import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 const SoulsLounge = () => {
   const [articles, setArticles] = useState([]);
@@ -143,16 +144,17 @@ const SoulsLounge = () => {
 
 
       <div className="container">
+        <SwingContentIndex items={articles} scope={PAGE_NAME} />
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '50px', fontFamily: 'Tajawal' }}>لا توجد منشورات حالياً في هذا الرواق</div>
         ) : (
-          articles.map((post) => {
+          articles.map((post, index) => {
             const featuredImage = post.featuredImage;
             const featuredVideo = post.featuredVideo;
             const isVideoYouTube = post.isVideoYouTube;
 
             return (
-              <div key={post.id} className="article-container">
+              <div id={getSwingMaterialId(PAGE_NAME, post, index)} tabIndex={-1} key={post.id} className="article-container">
                 <div className={`card ${post.isMediaOnly ? 'media-only-card' : ''}`}>
 
                   <div className="card-header-title">

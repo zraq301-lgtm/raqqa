@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchPageData } from '../services/adminService';
 import { isCacheFresh, readPageCache, writePageCache } from '../services/contentCache';
 import VideoPlayer from './VideoTools';
+import SwingContentIndex, { getSwingMaterialId } from './SwingContentIndex';
 
 
 const normalizeTextStyle = (rawStyle) => {
@@ -86,10 +87,12 @@ export default function PublishedPageContent({ pageNames = [], title = 'منشو
   return (
     <section className="published-content-section" dir="rtl" aria-label={title}>
       <div className="published-content-heading"><span>محتوى محفوظ في هذا القسم</span><h2>{title}</h2></div>
+      <SwingContentIndex items={items} scope={`published-${pageNames.join('-')}`} />
       <div className="published-content-list">
         {items.map((item, index) => {
           const headline = item.article?.title?.trim() || 'محتوى من رقة';
           const body = item.article?.body?.trim() || '';
+          const materialId = getSwingMaterialId(`published-${pageNames.join('-')}`, item, index);
           const textStyle = normalizeTextStyle(item.design?.textStyle);
           const contentStyle = {
             fontFamily: textStyle.fontFamily ? `'${textStyle.fontFamily}', sans-serif` : undefined,
@@ -98,7 +101,7 @@ export default function PublishedPageContent({ pageNames = [], title = 'منشو
             color: textStyle.color || undefined,
           };
           return (
-            <article className="published-content-card" key={`${item.pageName || pageNames[0]}-${item.id || index}`}>
+            <article className="published-content-card swing-index-target" id={materialId} tabIndex={-1} key={`${item.pageName || pageNames[0]}-${item.id || index}`}>
               <ContentMedia item={item} />
               <div className="published-content-copy" style={contentStyle}>
                 {headline && <h3 style={contentStyle}>{headline}</h3>}
