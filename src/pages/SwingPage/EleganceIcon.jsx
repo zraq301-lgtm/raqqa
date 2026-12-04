@@ -161,7 +161,7 @@ const EleganceSection = () => {
 
       <div className="container">
         <AlanaqaGallery fallbackItems={alanaqaManifest.items} />
-        <SwingContentIndex items={articles} scope={PAGE_NAME} />
+        <SwingContentIndex items={articles} scope={PAGE_NAME} loading={loading} />
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '30px', fontFamily: 'Tajawal' }}>{loading ? 'لحظات من الأناقة...' : 'لا توجد منشورات حالياً في هذا القسم'}</div>
         ) : (

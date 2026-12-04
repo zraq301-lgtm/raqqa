@@ -74,6 +74,7 @@ export default function SwingContentIndex({
   getTargetId,
   getTitle = getItemTitle,
   getSearchText = getItemSearchText,
+  loading = false,
 }) {
   const [query, setQuery] = useState('');
   const materials = useMemo(() => (Array.isArray(items) ? items : []).map((item, index) => {
@@ -91,8 +92,6 @@ export default function SwingContentIndex({
     ? materials.filter((material) => material.searchText.includes(normalizedQuery))
     : materials;
 
-  if (!materials.length) return null;
-
   const jumpToMaterial = (targetId) => {
     const target = document.getElementById(targetId);
     if (!target) return;
@@ -101,11 +100,11 @@ export default function SwingContentIndex({
   };
 
   return (
-    <section className="swing-content-index" dir="rtl" aria-label="فهرس مواد الصفحة">
+    <section className="swing-content-index" dir="rtl" aria-label="فهرس مواد الصفحة" aria-busy={loading && !materials.length}>
       <div className="swing-content-index-head">
         <div className="swing-content-index-title">
           <strong>فهرس المواد</strong>
-          <span aria-live="polite">{visibleMaterials.length} من {materials.length}</span>
+          <span aria-live="polite">{materials.length ? `${visibleMaterials.length} من ${materials.length}` : loading ? 'جارٍ التحميل…' : '0 مادة'}</span>
         </div>
         <label className="swing-content-index-search">
           <Search size={17} aria-hidden="true" />
@@ -115,11 +114,14 @@ export default function SwingContentIndex({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="ابحثي في مواد هذه الصفحة"
             aria-label="ابحثي في مواد هذه الصفحة"
+            disabled={!materials.length}
           />
         </label>
       </div>
       <nav className="swing-content-index-items" aria-label="الوصول السريع إلى المواد">
-        {visibleMaterials.length ? visibleMaterials.map((material) => (
+        {!materials.length ? (
+          <span className="swing-content-index-empty">{loading ? 'جارٍ تحميل مواد هذا القسم…' : 'لا توجد مواد متاحة في هذا القسم الآن.'}</span>
+        ) : visibleMaterials.length ? visibleMaterials.map((material) => (
           <button
             key={material.targetId}
             type="button"

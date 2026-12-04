@@ -236,6 +236,7 @@ const RaqqaLuxuryGallery = () => {
         scope="home-corners-gallery"
         getTitle={(photo, index) => photo.alt_description || photo.description || `تصميم ${index + 1}`}
         getSearchText={(photo, title) => [title, photo.user?.name, ...(photo.tags || []).map((tag) => tag?.title || tag?.name || tag)].join(' ')}
+        loading={loading}
       />
       <GalleryGrid>
         {photos.map((photo, index) => (

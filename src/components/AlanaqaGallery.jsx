@@ -192,6 +192,7 @@ export default function AlanaqaGallery({
         scope="elegance-gallery"
         getTitle={(item, index) => item.title || `إطلالة ${index + 1}`}
         getSearchText={(item, title) => [title, item.description, item.category, ...(item.tags || [])].join(' ')}
+        loading={mode === 'loading'}
       />
       {mode === 'loading' && items.length === 0 && (
         <div className="alanaqa__grid" aria-busy="true" aria-label="جاري تحميل الصور">

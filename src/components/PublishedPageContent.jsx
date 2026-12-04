@@ -81,13 +81,11 @@ export default function PublishedPageContent({ pageNames = [], title = 'منشو
     return () => { active = false; };
   }, [pageNames.join('|')]);
 
-  if (loading) return <section className="published-content-section" aria-live="polite"><p className="published-content-status">جارٍ تحميل منشورات الصفحة…</p></section>;
-  if (!items.length) return null;
-
   return (
     <section className="published-content-section" dir="rtl" aria-label={title}>
       <div className="published-content-heading"><span>محتوى محفوظ في هذا القسم</span><h2>{title}</h2></div>
-      <SwingContentIndex items={items} scope={`published-${pageNames.join('-')}`} />
+      {loading && <p className="published-content-status" aria-live="polite">جارٍ تحميل منشورات الصفحة…</p>}
+      <SwingContentIndex items={items} scope={`published-${pageNames.join('-')}`} loading={loading} />
       <div className="published-content-list">
         {items.map((item, index) => {
           const headline = item.article?.title?.trim() || 'محتوى من رقة';

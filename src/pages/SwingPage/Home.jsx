@@ -242,6 +242,7 @@ export default function Home({ user }) {
         getTitle={(post, index) => post.content?.trim().split(/\s+/).slice(0, 8).join(' ') || `مشاركة ${index + 1}`}
         getSearchText={(post, title) => [title, post.content, getAuthor(post), getMediaUrl(post)].join(' ')}
         getTargetId={(post) => `post-${post.id}`}
+        loading={loading}
       />
       {loading ? <div className="room-empty">جارٍ تحميل المشاركات…</div> : posts.length === 0 ? <div className="room-empty">لا توجد مشاركات بعد. كوني أول من يبدأ الحديث.</div> : posts.map((post) => {
         const media = getMediaUrl(post);
