@@ -176,7 +176,7 @@ jobs:
           APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -x "$APKSIGNER"
           curl --fail --silent --show-error --location \
-            "https://github.com/zraq301-lgtm/raqqa/releases/download/admin-only-v37/Roqa-EXCLUSIVE-ADMIN.apk" \
+            "https://github.com/zraq301-lgtm/raqqa/releases/download/admin-only-v61/Roqa-EXCLUSIVE-ADMIN.apk" \
             --output "$REF_APK"
           KEY_FINGERPRINT=$(keytool -list -v -keystore "$KS_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
           ADMIN_FINGERPRINT=$("$APKSIGNER" verify --print-certs "$REF_APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
