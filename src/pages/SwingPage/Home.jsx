@@ -11,6 +11,7 @@ import VideoPlayer from '../../components/VideoTools';
 
 const API_BASE = (import.meta.env.VITE_RAQQA_API_BASE_URL || 'https://raqqa-backend.raqqa-api.workers.dev').replace(/\/$/, '');
 const SECTION = 'bouh-display-1';
+const PAGE_SIZE = 20;
 const api = (path) => `${API_BASE}${path}`;
 
 const getMediaType = (url = '', explicit = '') => {
@@ -66,23 +67,85 @@ export default function Home({ user }) {
   const [commentsByPost, setCommentsByPost] = useState({});
   const [expandedComments, setExpandedComments] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const [hasMorePosts, setHasMorePosts] = useState(true);
+  const [paginationError, setPaginationError] = useState(false);
   const [welcomeIndex, setWelcomeIndex] = useState(0);
   const welcomeRailRef = useRef(null);
   const fileRef = useRef(null);
+  const loadMoreRef = useRef(null);
+  const cursorRef = useRef(null);
+  const hasMoreRef = useRef(true);
+  const loadingMoreRef = useRef(false);
+  const requestIdRef = useRef(0);
   const userName = useMemo(() => user?.display_name || user?.displayName || user?.firebaseUser?.displayName || user?.name || user?.email?.split('@')[0] || 'عضوة', [user]);
 
-  const loadPosts = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadPosts = useCallback(async ({ append = false } = {}) => {
+    if (append) {
+      if (loadingMoreRef.current || !hasMoreRef.current) return;
+      if (!cursorRef.current) {
+        hasMoreRef.current = false;
+        setHasMorePosts(false);
+        return;
+      }
+      loadingMoreRef.current = true;
+      setLoadingMorePosts(true);
+      setPaginationError(false);
+    } else {
+      requestIdRef.current += 1;
+      loadingMoreRef.current = false;
+      cursorRef.current = null;
+      hasMoreRef.current = true;
+      setLoading(true);
+      setLoadingMorePosts(false);
+      setHasMorePosts(true);
+      setPaginationError(false);
+      setError('');
+    }
+    const requestId = requestIdRef.current;
+    const params = new URLSearchParams({ section: SECTION, limit: String(PAGE_SIZE) });
+    if (append && cursorRef.current) {
+      params.set('before_created_at', cursorRef.current.createdAt);
+      params.set('before_id', cursorRef.current.id);
+    }
     try {
-      const data = await responseJson(await fetch(api(`/api/posts?section=${encodeURIComponent(SECTION)}`), { cache: 'no-store' }));
-      setPosts(Array.isArray(data.posts) ? data.posts : []);
+      const data = await responseJson(await fetch(api(`/api/posts?${params.toString()}`), { cache: 'no-store' }));
+      if (requestId !== requestIdRef.current) return;
+      const pagePosts = Array.isArray(data.posts) ? data.posts : [];
+      if (append) {
+        setPosts((current) => {
+          const existingIds = new Set(current.map((post) => String(post.id)));
+          return [...current, ...pagePosts.filter((post) => !existingIds.has(String(post.id)))];
+        });
+      } else setPosts(pagePosts);
+      cursorRef.current = data.nextCursor || null;
+      hasMoreRef.current = Boolean(data.hasMore && cursorRef.current);
+      setHasMorePosts(hasMoreRef.current);
+      setPaginationError(false);
     } catch (err) {
-      setError('تعذر تحميل المنشورات. حاولي مرة أخرى.');
-    } finally { setLoading(false); }
+      if (requestId !== requestIdRef.current) return;
+      if (append) setPaginationError(true);
+      else setError('تعذر تحميل المنشورات. حاولي مرة أخرى.');
+    } finally {
+      if (requestId === requestIdRef.current) {
+        if (append) {
+          loadingMoreRef.current = false;
+          setLoadingMorePosts(false);
+        } else setLoading(false);
+      }
+    }
   }, []);
 
   useEffect(() => { loadPosts(); }, [loadPosts]);
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || loading || loadingMorePosts || !hasMorePosts || paginationError || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadPosts({ append: true });
+    }, { rootMargin: '320px 0px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMorePosts, loading, loadingMorePosts, paginationError, posts.length, loadPosts]);
   useEffect(() => {
     const timer = window.setInterval(() => {
       setWelcomeIndex((current) => {
@@ -152,8 +215,10 @@ export default function Home({ user }) {
     const key = `post-${postId}-${type}`;
     setBusy((value) => ({ ...value, [key]: true })); setError('');
     try {
-      await authenticatedRequest(`/api/posts/${encodeURIComponent(postId)}/reactions`, { method: 'POST', body: JSON.stringify({ reaction_type: type }) });
-      await loadPosts();
+      const result = await authenticatedRequest(`/api/posts/${encodeURIComponent(postId)}/reactions`, { method: 'POST', body: JSON.stringify({ reaction_type: type }) });
+      setPosts((current) => current.map((post) => String(post.id) === String(postId)
+        ? { ...post, heart_count: result.heart_count, star_count: result.star_count }
+        : post));
     } catch (err) { setError('تعذر تسجيل التفاعل. حاولي مرة أخرى.'); }
     finally { setBusy((value) => ({ ...value, [key]: false })); }
   };
@@ -179,7 +244,10 @@ export default function Home({ user }) {
     try {
       await authenticatedRequest(`/api/posts/${encodeURIComponent(postId)}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
       setCommentDrafts((current) => ({ ...current, [postId]: '' }));
-      await Promise.all([loadComments(postId), loadPosts()]);
+      setPosts((current) => current.map((post) => String(post.id) === String(postId)
+        ? { ...post, comment_count: Number(post.comment_count || 0) + 1 }
+        : post));
+      await loadComments(postId);
     } catch (err) { setError('تعذر نشر التعليق. حاولي مرة أخرى.'); }
     finally { setBusy((value) => ({ ...value, [key]: false })); }
   };
@@ -260,6 +328,12 @@ export default function Home({ user }) {
           </section>}
         </article>;
       })}
+      {!loading && posts.length > 0 && <div ref={loadMoreRef} style={{ display: 'flex', justifyContent: 'center', padding: '14px 0 22px' }} aria-live="polite">
+        {loadingMorePosts ? <div className="room-message" role="status">جارٍ تحميل المزيد من المشاركات…</div>
+          : paginationError ? <button type="button" className="refresh-button" onClick={() => loadPosts({ append: true })}>تعذر تحميل المشاركات؛ حاولي مرة أخرى</button>
+            : hasMorePosts ? <button type="button" className="refresh-button" onClick={() => loadPosts({ append: true })}>تحميل المزيد</button>
+              : <div className="room-message" role="status">وصلتِ إلى نهاية المشاركات.</div>}
+      </div>}
     </div>
   );
 }
