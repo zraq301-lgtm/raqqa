@@ -100,41 +100,43 @@ export default function SwingContentIndex({
   };
 
   return (
-    <section className="swing-content-index" dir="rtl" aria-label="فهرس مواد الصفحة" aria-busy={loading && !materials.length}>
+    <section className="swing-content-index" dir="rtl" aria-label="فهرس موضوعات الصفحة" aria-busy={loading && !materials.length}>
       <div className="swing-content-index-head">
         <div className="swing-content-index-title">
-          <strong>فهرس المواد</strong>
-          <span aria-live="polite">{materials.length ? `${visibleMaterials.length} من ${materials.length}` : loading ? 'جارٍ التحميل…' : '0 مادة'}</span>
+          <strong>فهرس الموضوعات</strong>
+          <span aria-live="polite">{materials.length ? `${visibleMaterials.length} من ${materials.length}` : loading ? 'جارٍ التحميل…' : '0 موضوع'}</span>
         </div>
-        <label className="swing-content-index-search">
-          <Search size={17} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="ابحثي في مواد هذه الصفحة"
-            aria-label="ابحثي في مواد هذه الصفحة"
-            disabled={!materials.length}
-          />
-        </label>
+        <div className="swing-content-index-controls">
+          <label className="swing-content-index-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="ابحثي في الموضوعات"
+              aria-label="ابحثي في موضوعات هذه الصفحة"
+              disabled={!materials.length}
+            />
+          </label>
+          <nav className="swing-content-index-items" aria-label="الوصول السريع إلى موضوعات الصفحة">
+            {!materials.length ? (
+              <span className="swing-content-index-empty">{loading ? 'جارٍ تحميل موضوعات هذا القسم…' : 'لا توجد موضوعات متاحة في هذا القسم الآن.'}</span>
+            ) : visibleMaterials.length ? visibleMaterials.map((material) => (
+              <button
+                key={material.targetId}
+                type="button"
+                className="swing-content-index-item"
+                title={material.title}
+                onClick={() => jumpToMaterial(material.targetId)}
+              >
+                {material.title}
+              </button>
+            )) : (
+              <span className="swing-content-index-empty">لا يوجد موضوع يطابق البحث.</span>
+            )}
+          </nav>
+        </div>
       </div>
-      <nav className="swing-content-index-items" aria-label="الوصول السريع إلى المواد">
-        {!materials.length ? (
-          <span className="swing-content-index-empty">{loading ? 'جارٍ تحميل مواد هذا القسم…' : 'لا توجد مواد متاحة في هذا القسم الآن.'}</span>
-        ) : visibleMaterials.length ? visibleMaterials.map((material) => (
-          <button
-            key={material.targetId}
-            type="button"
-            className="swing-content-index-item"
-            title={material.title}
-            onClick={() => jumpToMaterial(material.targetId)}
-          >
-            {material.title}
-          </button>
-        )) : (
-          <span className="swing-content-index-empty">لا توجد مادة تطابق البحث.</span>
-        )}
-      </nav>
     </section>
   );
 }
