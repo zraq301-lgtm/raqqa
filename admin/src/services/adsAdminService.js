@@ -41,9 +41,9 @@ export const requestAdsAdmin = async (apiBaseUrl, adminKey, path, { method = 'GE
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method,
+      cache: 'no-store',
       headers: {
         Accept: 'application/json',
-        'Cache-Control': 'no-store',
         'x-admin-key': key,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
