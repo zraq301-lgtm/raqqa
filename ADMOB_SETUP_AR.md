@@ -30,25 +30,19 @@ npx cap sync
   - `src/components/AdBanner.jsx`
 - إزالة تحميل `gpt.js` من `index.html`؛ فهذا خاص بـ Google Publisher Tags/Ad Manager للويب وليس AdMob Native.
 
-## معرفات الاختبار الحالية
+## معرفات Android الحالية
 
-هذه المعرفات آمنة للاختبار ولا تمثل حسابك الإنتاجي:
-
-| الاستخدام | Android | iOS |
-|---|---|---|
-| App ID | `ca-app-pub-8025494804759906~6405154378` | `ca-app-pub-3940256099942544~1458002511` (اختباري مؤقت) |
-| Banner Ad Unit | `ca-app-pub-8025494804759906/1052136793` | `ca-app-pub-3940256099942544/2934735716` (اختباري مؤقت) |
-
-معرفات Android الإضافية المحفوظة في `src/services/admob.js`:
+يعتمد إصدار Android الإنتاجي الحالي App ID: `ca-app-pub-8025494804759906~5669195730`، وهو المعرّف المعاد اعتماده في آخر تغيير موثّق بملف `android/app/src/main/res/values/strings.xml`. معرّف Banner الإنتاجي والوحدات الإضافية النشطة موجودة في `src/services/admob.js`:
 
 ```text
-Interstitial:          ca-app-pub-8025494804759906/3762060617
-Native:                 ca-app-pub-8025494804759906/3215265709
-Rewarded:               ca-app-pub-8025494804759906/6399385137
-Rewarded Interstitial:  ca-app-pub-8025494804759906/6096132800
+Banner:                 ca-app-pub-8025494804759906/8099917959
+Interstitial:           ca-app-pub-8025494804759906/1729950724
+Native:                 ca-app-pub-8025494804759906/5692925664
+Rewarded:               ca-app-pub-8025494804759906/8319089005
+App Open:               ca-app-pub-8025494804759906/5202291871
 ```
 
-لا تُستبدل معرفات الاختبار بمعرفات حقيقية إلا بعد إنشاء التطبيق والوحدات داخل حساب AdMob.
+المعرّف `~6405154378` والوحدات `/1052136793` و`/3762060617` و`/3215265709` و`/6399385137` و`/6096132800` ظهرت في إعداد أقدم ولا تُستخدم في إصدار Android الحالي. معرفات Google الاختبارية الرسمية تبدأ بالناشر `ca-app-pub-3940256099942544`، ويجب استخدامها في الاختبار فقط.
 
 ## إنشاء معرفات الإنتاج في AdMob
 
@@ -122,20 +116,18 @@ ios/App/App/Info.plist
 أنشئ ملف `.env.local` للاختبار المحلي أو أضف المتغيرات إلى أسرار GitHub Actions، ولا تضع أسرارًا أو معرفات خاصة في مستودع عام دون حاجة:
 
 ```env
+VITE_ADMOB_ENABLED=true
 VITE_ADMOB_TEST_MODE=true
-VITE_ADMOB_ANDROID_BANNER_ID=ca-app-pub-3940256099942544/6300978111
-VITE_ADMOB_IOS_BANNER_ID=ca-app-pub-3940256099942544/2934735716
 ```
 
 قبل إصدار الإنتاج، استخدم:
 
 ```env
+VITE_ADMOB_ENABLED=true
 VITE_ADMOB_TEST_MODE=false
-VITE_ADMOB_ANDROID_BANNER_ID=معرف_Banner_الإنتاج_لـ_Android
-VITE_ADMOB_IOS_BANNER_ID=معرف_Banner_الإنتاج_لـ_iOS
 ```
 
-معرّف Android الحقيقي أُضيف إلى الكود. أما iOS فما زال يستخدم معرفًا اختباريًا مؤقتًا إلى أن يتم تزويد معرفات iOS الحقيقية.
+يستخدم Android معرفات الإنتاج الموثقة أعلاه عند تعطيل وضع الاختبار. يظل iOS على معرفات Google الاختبارية إلى أن تُزوّد معرفات الإنتاج الخاصة به.
 
 ## مزامنة Capacitor والبناء
 
@@ -168,7 +160,8 @@ ios/App/App.xcworkspace
 - على Android وiOS، يهيئ `src/services/admob.js` SDK ويعرض Banner Native في أسفل الشاشة.
 - على الويب، لا يتم استدعاء AdMob Native ولا يظهر مكوّن Native.
 - إذا أعاد خادم إعداد الإعلانات إعدادًا يحتوي على `ads_enabled=false` أو عطّل موضع `banner`، يتم إخفاء الإعلان.
-- إذا لم يرد الخادم بإعداد، يسمح التطبيق بالتهيئة المحلية ويستخدم معرف الاختبار الآمن.
+- في سير GitHub Actions، يؤدي `enable_admob=true` إلى تضمين SDK وإعداد وضع الإنتاج؛ القيمة الافتراضية الآن true لهذا الإصدار.
+- يطلب التطبيق معلومات موافقة Google UMP، ويعرض نموذج الموافقة عند الحاجة؛ تُحجب الإعلانات إذا ظلت الموافقة مطلوبة أو تعذّر تحميل النموذج.
 - وجود استدعاءين لـ `AdBanner` لا يعني ظهور إعلانين؛ الخدمة تستخدم عدّادًا لمنع إنشاء Banner Native مكرر في الوقت نفسه.
 
 ## الاختبار الصحيح
@@ -182,9 +175,10 @@ ios/App/App.xcworkspace
 
 ## قبل النشر الفعلي
 
-- استبدال App IDs الاختبارية في Android وiOS.
-- ضبط `VITE_ADMOB_TEST_MODE=false` في بيئة الإنتاج.
-- ضبط Ad Unit IDs الحقيقية لكل منصة.
+- التحقق من أن App ID ووحدات Android الإنتاجية مطابقة لتطبيق `com.raqqa.app` في حساب AdMob.
+- ضبط `VITE_ADMOB_TEST_MODE=false` في بيئة الإنتاج؛ GitHub Actions يفعل ذلك عند `enable_admob=true`.
+- إنشاء ونشر رسائل UMP المناسبة للمناطق المستهدفة في حساب AdMob.
+- استبدال App ID ووحدات iOS الاختبارية قبل أي إصدار iOS.
 - إضافة تطبيق Android وiOS داخل AdMob وربطهما بالحزمة والمعرّف الصحيحين.
 - نشر ملف الخصوصية وسياسة الإعلانات والموافقة على الخصوصية عند الحاجة.
 - اختبار نسخة Release، وليس Debug فقط.

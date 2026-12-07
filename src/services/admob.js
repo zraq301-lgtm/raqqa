@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import {
   AdMob,
+  AdmobConsentStatus,
   BannerAdPosition,
   BannerAdSize,
 } from '@capacitor-community/admob';
@@ -36,6 +37,7 @@ const IOS_TEST_AD_UNIT_IDS = Object.freeze({
 });
 
 let initialized = false;
+let initializationPromise = null;
 let visibleConsumers = 0;
 const USE_TEST_ADS = true;
 // لا يبدأ Native AdMob إلا إذا فعّله بناء CI صراحة؛ بدء SDK أثناء أول شاشة
@@ -76,12 +78,35 @@ export function getAdMobUnitId(type = 'banner') {
 
 export async function initializeAdMob() {
   const platform = nativePlatform();
-  if (!ADMOB_ENABLED || !platform || initialized) return;
-  await AdMob.initialize({
-    initializeForTesting: isTestingPlatform(platform),
-    maxAdContentRating: 'MatureAudience',
-  });
-  initialized = true;
+  if (!ADMOB_ENABLED || !platform) return false;
+  if (initialized) return true;
+  if (initializationPromise) return initializationPromise;
+
+  initializationPromise = (async () => {
+    try {
+      await AdMob.initialize({
+        initializeForTesting: isTestingPlatform(platform),
+        maxAdContentRating: 'MatureAudience',
+      });
+      let consent = await AdMob.requestConsentInfo();
+      if (consent.status === AdmobConsentStatus.REQUIRED && consent.isConsentFormAvailable) {
+        consent = await AdMob.showConsentForm();
+      }
+      if (![AdmobConsentStatus.NOT_REQUIRED, AdmobConsentStatus.OBTAINED].includes(consent.status)) {
+        console.warn('AdMob ads will stay hidden until valid consent is available.');
+        return false;
+      }
+      initialized = true;
+      return true;
+    } catch (error) {
+      console.warn('AdMob initialization or consent failed; ads remain hidden:', error);
+      return false;
+    } finally {
+      initializationPromise = null;
+    }
+  })();
+
+  return initializationPromise;
 }
 
 export async function showNativeBanner() {
@@ -91,7 +116,11 @@ export async function showNativeBanner() {
   visibleConsumers += 1;
   if (visibleConsumers > 1) return;
 
-  await initializeAdMob();
+  const ready = await initializeAdMob();
+  if (!ready) {
+    visibleConsumers = 0;
+    return;
+  }
   await AdMob.showBanner({
     adId: configuredAdUnitId(platform),
     adSize: BannerAdSize.ADAPTIVE_BANNER,
@@ -111,7 +140,7 @@ export async function hideNativeBanner() {
 export async function prepareInterstitial() {
   const platform = nativePlatform();
   if (!platform) return;
-  await initializeAdMob();
+  if (!await initializeAdMob()) return;
   return AdMob.prepareInterstitial({
     adId: getAdMobUnitId('interstitial'),
     isTesting: isTestingPlatform(platform),
@@ -119,14 +148,14 @@ export async function prepareInterstitial() {
 }
 
 export async function showInterstitial() {
-  if (!nativePlatform()) return;
+  if (!nativePlatform() || !initialized) return;
   await AdMob.showInterstitial();
 }
 
 export async function prepareRewarded() {
   const platform = nativePlatform();
   if (!platform) return;
-  await initializeAdMob();
+  if (!await initializeAdMob()) return;
   return AdMob.prepareRewardVideoAd({
     adId: getAdMobUnitId('rewarded'),
     isTesting: isTestingPlatform(platform),
@@ -134,14 +163,14 @@ export async function prepareRewarded() {
 }
 
 export async function showRewarded() {
-  if (!nativePlatform()) return null;
+  if (!nativePlatform() || !initialized) return null;
   return AdMob.showRewardVideoAd();
 }
 
 export async function prepareRewardedInterstitial() {
   const platform = nativePlatform();
   if (!platform) return;
-  await initializeAdMob();
+  if (!await initializeAdMob()) return;
   return AdMob.prepareRewardInterstitialAd({
     adId: getAdMobUnitId('rewarded_interstitial'),
     isTesting: isTestingPlatform(platform),
@@ -149,7 +178,7 @@ export async function prepareRewardedInterstitial() {
 }
 
 export async function showRewardedInterstitial() {
-  if (!nativePlatform()) return null;
+  if (!nativePlatform() || !initialized) return null;
   return AdMob.showRewardInterstitialAd();
 }
 
