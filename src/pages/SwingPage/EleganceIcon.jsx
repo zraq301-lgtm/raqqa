@@ -248,7 +248,8 @@ const EleganceSection = () => {
         /* تصميم شارة الـ ID بشكل متناسق فوق الكارت */
         .post-id-badge { position: absolute; top: 6px; left: 12px; background: #f2eae4; color: #8d6e63; font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; font-weight: bold; direction: ltr; }
 
-        .main-featured-image img { width: 100%; display: block; height: auto; }
+        .main-featured-image { width: 100%; max-height: min(58vh, 520px); overflow: hidden; background: #f4f0ed; }
+        .main-featured-image img { width: 100%; max-height: min(58vh, 520px); display: block; object-fit: cover; object-position: center; }
         .content { padding: 20px; }
         .wp-html-content { text-align: right; color: #4a3f35; font-size: 1.1rem; }
         .wp-html-content img, .wp-html-content video, .wp-html-content iframe { max-width: 100% !important; height: auto !important; border-radius: 10px; margin: 10px 0; display: block; }
