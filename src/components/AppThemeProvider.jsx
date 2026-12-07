@@ -34,6 +34,15 @@ function safeSettings(payload) {
   const branding = remoteBranding && typeof remoteBranding === 'object'
     ? { ...defaultSettings.branding, ...remoteBranding }
     : { ...defaultSettings.branding };
+  const remoteHealthAd = settings.healthAdCard || settings.health_ad_card || settings.healthAd || {};
+  const healthAdCard = remoteHealthAd && typeof remoteHealthAd === 'object'
+    ? {
+      ...defaultSettings.healthAdCard,
+      ...remoteHealthAd,
+      imageUrl: remoteHealthAd.imageUrl || remoteHealthAd.image_url || defaultSettings.healthAdCard.imageUrl,
+      linkUrl: remoteHealthAd.linkUrl || remoteHealthAd.link_url || remoteHealthAd.targetUrl || remoteHealthAd.target_url || '',
+    }
+    : { ...defaultSettings.healthAdCard };
   if (!remoteBranding?.fontSize || remoteBranding.fontSize === '24px') branding.fontSize = defaultSettings.branding.fontSize;
   if (typeof remoteBranding?.enabled !== 'boolean') branding.enabled = defaultSettings.branding.enabled;
   return {
@@ -46,9 +55,7 @@ function safeSettings(payload) {
     },
     branding,
     celebration: settings.celebration && typeof settings.celebration === 'object' ? settings.celebration : defaultSettings.celebration,
-    healthAdCard: settings.healthAdCard && typeof settings.healthAdCard === 'object'
-      ? { ...defaultSettings.healthAdCard, ...settings.healthAdCard }
-      : { ...defaultSettings.healthAdCard },
+    healthAdCard,
   };
 }
 

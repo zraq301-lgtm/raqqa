@@ -36,7 +36,9 @@ export default function Health({ onSyncReminders }) {
   const healthAdCard = appTheme.healthAdCard;
   const openHealthAd = () => {
     const url = String(healthAdCard?.linkUrl || '').trim();
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    if (!url) return;
+    // location.assign works in Android WebView where window.open may be blocked.
+    window.location.assign(url);
   };
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get('section');
@@ -70,7 +72,7 @@ export default function Health({ onSyncReminders }) {
     <div className="health-heading"><div><span>مساحتك اليومية</span><h1>صحتك</h1></div><span className="health-swipe-hint">اسحبي للتصفح</span></div>
     <div className="health-promo-rail" ref={railRef} onPointerDown={() => { pausedRef.current = true; }} onPointerUp={() => { pausedRef.current = false; }} onPointerCancel={() => { pausedRef.current = false; }}>
       {healthAdCard?.enabled !== false && <button type="button" className="health-promo-card health-sponsored-card" onClick={openHealthAd} aria-label={healthAdCard?.title || 'مساحة إعلانية'}>
-        <img src={healthAdCard?.imageUrl || '/health-sponsored-card.png'} alt="" /><span className="health-promo-overlay health-sponsored-overlay" />
+        <img src={healthAdCard?.imageUrl || '/health-sponsored-card.png'} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/health-sponsored-card.png'; }} /><span className="health-promo-overlay health-sponsored-overlay" />
         <span className="health-promo-copy health-sponsored-copy"><span className="health-sponsored-badge">{healthAdCard?.badge || 'مساحة إعلانية'}</span><strong>{healthAdCard?.title || 'أعلني عن علامتكِ داخل رِقّة'}</strong><small>{healthAdCard?.description || 'مساحة أنيقة للشركات والمشروعات الخاصة'}</small></span>
       </button>}
       {themedSections.map((section) => {

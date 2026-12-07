@@ -203,11 +203,12 @@ export default function AlanaqaGallery({
         <div className="alanaqa__grid">
           {items.map((item, index) => (
             <article className="alanaqa__card swing-index-target" id={getSwingMaterialId('elegance-gallery', item, index)} tabIndex={-1} key={item.id}>
-              <div className="alanaqa__media">
+              <div className="alanaqa__media" style={{ height: 'clamp(112px, 27vw, 132px)', maxHeight: '132px' }}>
                 <img
                   src={item.image}
                   alt={item.title}
                   loading="lazy"
+                  style={{ width: '100%', height: '100%', maxHeight: '132px', objectFit: 'cover', display: 'block' }}
                   onError={(event) => {
                     const card = event.currentTarget.closest('.alanaqa__card');
                     if (card) card.style.display = 'none';
