@@ -258,7 +258,7 @@ const CSS = `
 .alanaqa__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:16px}
 @media(min-width:700px){.alanaqa__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .alanaqa__card{min-width:0;background:#fff;border:1px solid #f0e6e0;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 14px rgba(77,43,54,.07)}
-.alanaqa__media{aspect-ratio:2/3;background:#f4f0ed;overflow:hidden}
+.alanaqa__media{height:clamp(160px,32vh,240px);min-height:0;flex:none;background:#f4f0ed;overflow:hidden}
 .alanaqa__media img{width:100%;height:100%;object-fit:cover;display:block}
 .alanaqa__body{padding:10px 11px 13px;display:flex;flex-direction:column;gap:6px}
 .alanaqa__body h3{margin:0;color:#59444b;font-size:.95rem;line-height:1.55}
