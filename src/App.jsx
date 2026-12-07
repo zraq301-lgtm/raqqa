@@ -146,6 +146,7 @@ function App({ user, onUserUpdated }) {
   const isSwingPage = location.pathname === '/swing-forum';
   const isImmersivePage = ['/insight', '/feelings', '/intimacy', '/queen/adhkar', '/queen/quran'].includes(location.pathname);
   const isHealthSubpage = location.pathname === '/health' && Boolean(healthSection);
+  const isHealthLanding = location.pathname === '/health' && !healthSection;
   const activeBackground = activePageTheme.backgroundColor || appTheme.backgroundColor;
   const activeFont = activePageTheme.fontFamily || appTheme.fontFamily;
   useEffect(() => {
@@ -340,7 +341,7 @@ function App({ user, onUserUpdated }) {
 
       {!isSwingPage && !isImmersivePage && !isHealthSubpage && <TopPageCarousel />}
 
-      <main className={`main-content${isSwingPage ? ' main-content--swing' : ''}${isImmersivePage ? ' main-content--immersive' : ''}`} style={{ backgroundColor: activeBackground, backgroundImage: activePageTheme.backgroundImageUrl ? `linear-gradient(rgba(255,255,255,.86),rgba(255,255,255,.86)),url("${activePageTheme.backgroundImageUrl}")` : undefined, backgroundSize: 'cover', color: activePageTheme.textColor || undefined, fontFamily: `'${activeFont}', sans-serif` }}>
+      <main className={`main-content${isSwingPage ? ' main-content--swing' : ''}${isImmersivePage ? ' main-content--immersive' : ''}${isHealthLanding ? ' main-content--health' : ''}`} style={{ backgroundColor: isHealthLanding ? '#fff8fb' : activeBackground, backgroundImage: activePageTheme.backgroundImageUrl ? `linear-gradient(rgba(255,255,255,.86),rgba(255,255,255,.86)),url("${activePageTheme.backgroundImageUrl}")` : undefined, backgroundSize: 'cover', color: isHealthLanding ? '#4a2638' : activePageTheme.textColor || undefined, fontFamily: `'${activeFont}', sans-serif` }}>
         <Routes>
           <Route path="/" element={<Navigate to="/health" />} />
           <Route path="/health" element={<Health />} />

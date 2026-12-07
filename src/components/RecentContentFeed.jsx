@@ -156,7 +156,7 @@ export default function RecentContentFeed() {
 }
 
 const styles = {
-  section: { margin: '20px 16px 28px', fontFamily: 'Tajawal, sans-serif' },
+  section: { margin: '10px 10px 20px', fontFamily: 'Tajawal, sans-serif' },
   heading: { display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 8, marginBottom: 12 },
   eyebrow: { color: '#b12a68', fontSize: 11, fontWeight: 800 },
   title: { color: '#442235', fontSize: 19, fontWeight: 900, margin: '2px 0 0' },

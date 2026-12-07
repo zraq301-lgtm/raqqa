@@ -44,7 +44,27 @@ jobs:
           VITE_OTA_ENABLED: 'true'
         run: npm run build
 
+      - name: Detect AI gateway source changes
+        id: gateway_changes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          paths = set()
+          for commit in event.get('commits', []):
+              for field in ('added', 'modified', 'removed'):
+                  paths.update(commit.get(field, []))
+          changed = any(path.startswith('gateway/') for path in paths)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f"changed={str(changed).lower()}\n")
+          PY
+
       - name: Build and update AI gateway code only
+        if: steps.gateway_changes.outputs.changed == 'true'
         shell: bash
         run: |
           set -euo pipefail

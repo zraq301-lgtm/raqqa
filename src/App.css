@@ -396,6 +396,16 @@ body {
 .top-page-card-label{right:4px;left:4px;bottom:5px;text-align:center;font-size:clamp(8px,2.3vw,11px)}
 .main-content{padding-bottom:calc(138px + env(safe-area-inset-bottom))}
 .main-content--swing{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+/* صفحة الصحة: تقليل الفراغ لظهور بداية موجز المنشورات على شاشة الهاتف. */
+.main-content--health{padding:8px 12px calc(138px + env(safe-area-inset-bottom));color:#4a2638}
+.main-content--health .health-page{min-height:auto;box-sizing:border-box;padding:0 0 6px;background:linear-gradient(180deg,#fff8fb 0%,#fff 62%)}
+.main-content--health .health-heading{padding:0 10px 4px}
+.main-content--health .health-swipe-hint{color:#95677a}
+.main-content--health .health-promo-rail{gap:10px;padding:0 10px 5px}
+.main-content--health .health-promo-card{height:clamp(132px,19vh,160px);border-radius:18px}
+.main-content--health .health-dots{margin-top:3px}
+@media(max-height:700px){.main-content--health{padding-top:5px}.main-content--health .health-promo-card{height:132px}.main-content--health .health-page{padding-bottom:3px}}
+@media(min-width:760px){.main-content--health .health-promo-card{height:190px}}
 /* حاوية غير مرئية بصريًا: تبقى المساحة محجوزة ويظل إعلان AdMob الأصلي يعمل خارج WebView. */
 .global-ad-container{position:fixed;right:0;bottom:calc(80px + env(safe-area-inset-bottom));left:0;z-index:100;display:flex;justify-content:center;min-height:50px;padding:0;background:transparent;border:0;box-shadow:none;pointer-events:none}.global-ad-container>*{pointer-events:auto;background:transparent}
 .app-loading-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;align-content:center;gap:8px;overflow:hidden;background:radial-gradient(circle at 50% 42%,#fff 0,#fff7fb 27%,#fce7f1 67%,#f7d6e5 100%);color:#7d3157;font-family:'Tajawal',sans-serif;text-align:center}
