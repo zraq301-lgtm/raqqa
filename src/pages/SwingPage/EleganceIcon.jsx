@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
 // استيراد مكتبة المشاركة الخاصة بكاباسيتور لضمان فتح قائمة النظام الشاملة
 import { Share } from '@capacitor/share';
+// استيراد الخدمة المحلية النظيفة التي تفضلها
 import { fetchPageData } from '../../services/adminService';
 import VideoPlayer from '../../components/VideoTools';
+import AlanaqaGallery from '../../components/AlanaqaGallery';
+import alanaqaManifest from '../../data/alanaqa-manifest.json';
+import { translateHtmlBlocks } from '../../services/translationService';
 import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 const EleganceSection = () => {
@@ -87,9 +91,22 @@ const EleganceSection = () => {
           };
         });
 
-        // ترتيب منشورات لوحة الإدارة لعرض الأحدث في الأعلى.
+        // ترتيب المنشورات لعرض الأحدث في الأعلى، ثم تعريب النصوص الإنجليزية الظاهرة بالخلفية.
         const orderedPosts = formattedPosts.reverse();
         setArticles(orderedPosts);
+        void translateHtmlBlocks(orderedPosts.flatMap((post) => [post.title.rendered, post.content.rendered]))
+          .then((translatedBlocks) => {
+            const translatedById = new Map();
+            orderedPosts.forEach((post, index) => {
+              translatedById.set(post.id, {
+                ...post,
+                title: { ...post.title, rendered: translatedBlocks[index * 2] },
+                content: { ...post.content, rendered: translatedBlocks[index * 2 + 1] },
+              });
+            });
+            setArticles((current) => current.map((post) => translatedById.get(post.id) || post));
+          })
+          .catch((error) => console.warn('[AITranslation] تعذرت ترجمة منشورات الأناقة.', error?.message || error));
       }
     } catch (error) {
       console.error("Fetch Error in Interface:", error);
@@ -143,6 +160,7 @@ const EleganceSection = () => {
     <div className="main-wrapper" dir="rtl">
 
       <div className="container">
+        <AlanaqaGallery fallbackItems={alanaqaManifest.items} />
         <SwingContentIndex items={articles} scope={PAGE_NAME} loading={loading} />
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '30px', fontFamily: 'Tajawal' }}>{loading ? 'لحظات من الأناقة...' : 'لا توجد منشورات حالياً في هذا القسم'}</div>
@@ -213,6 +231,7 @@ const EleganceSection = () => {
       </div>
 
       <style jsx global>{`
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;500;700&display=swap');
         body { font-family: 'Tajawal', sans-serif; background-color: #fdf8f5; margin: 0; padding: 0; }
         .container { display: flex; flex-direction: column; align-items: center; padding: 24px 10px 100px; }
 
