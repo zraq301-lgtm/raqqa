@@ -174,7 +174,9 @@ export const deleteAdminTraining = async (id) => {
 export const getAppTheme = async () => {
   const response = await fetch(`${API_BASE}/api/settings/theme`, { cache: 'no-store' });
   const result = await parseResponse(response);
-  return result.settings || {};
+  const settings = result.settings || {};
+  const storedHealthAd = settings.healthAdCard || settings.health_ad_card || settings.pages?.__healthAdCard;
+  return storedHealthAd ? { ...settings, healthAdCard: storedHealthAd } : settings;
 };
 
 export const saveAppTheme = async (settings) => {
@@ -182,7 +184,11 @@ export const saveAppTheme = async (settings) => {
   // Store a namespaced copy there so the admin-controlled logo survives round trips.
   const payloadSettings = {
     ...settings,
-    pages: { ...(settings.pages || {}), __branding: settings.branding },
+    pages: {
+      ...(settings.pages || {}),
+      __branding: settings.branding,
+      ...(settings.healthAdCard ? { __healthAdCard: settings.healthAdCard } : {}),
+    },
   };
   const response = await fetch(`${API_BASE}/api/settings/theme`, {
     method: 'POST',

@@ -34,7 +34,11 @@ function safeSettings(payload) {
   const branding = remoteBranding && typeof remoteBranding === 'object'
     ? { ...defaultSettings.branding, ...remoteBranding }
     : { ...defaultSettings.branding };
-  const remoteHealthAd = settings.healthAdCard || settings.health_ad_card || settings.healthAd || {};
+  const remoteHealthAd = settings.healthAdCard
+    || settings.health_ad_card
+    || settings.healthAd
+    || remotePages.__healthAdCard
+    || {};
   const healthAdCard = remoteHealthAd && typeof remoteHealthAd === 'object'
     ? {
       ...defaultSettings.healthAdCard,
