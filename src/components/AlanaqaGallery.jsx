@@ -255,10 +255,10 @@ const CSS = `
 .alanaqa__head h2{margin:9px 0 4px;font-size:1.5rem;color:#704652}
 .alanaqa__head p{margin:0;color:#6b6262;font-size:.95rem;line-height:1.7}
 .alanaqa__note{margin-top:8px!important;color:#8a6d3b!important;background:#fdf6e3;padding:8px 12px;border-radius:8px;font-size:.9rem}
-.alanaqa__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:16px}
+.alanaqa__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:16px;align-items:start}
 @media(min-width:700px){.alanaqa__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .alanaqa__card{min-width:0;background:#fff;border:1px solid #f0e6e0;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 14px rgba(77,43,54,.07)}
-.alanaqa__media{height:clamp(135px,24vh,200px);min-height:0;flex:none;background:#f4f0ed;overflow:hidden}
+.alanaqa__media{height:clamp(112px,24vw,176px);min-height:0;max-height:176px;flex:none;background:#f4f0ed;overflow:hidden}
 .alanaqa__media img{width:100%;height:100%;object-fit:cover;display:block}
 .alanaqa__body{padding:10px 11px 13px;display:flex;flex-direction:column;gap:6px}
 .alanaqa__body h3{margin:0;color:#59444b;font-size:.95rem;line-height:1.55}
@@ -272,6 +272,6 @@ const CSS = `
 .alanaqa__more{display:flex;justify-content:center;margin:18px 0 8px}
 .alanaqa__more button{background:#9d536c;color:#fff;border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:.9rem;cursor:pointer}
 .alanaqa__more button:disabled{opacity:.6;cursor:default}
-@media(max-width:520px){.alanaqa__media{height:150px}.alanaqa__body{padding:8px 9px 10px}.alanaqa__body h3{font-size:.86rem}.alanaqa__body p{font-size:.76rem}}
+@media(max-width:520px){.alanaqa{--gap:10px}.alanaqa__media{height:clamp(112px,27vw,132px);max-height:132px}.alanaqa__body{padding:8px 9px 10px;gap:4px}.alanaqa__body h3{font-size:.86rem}.alanaqa__body p{font-size:.76rem}.alanaqa__tags{gap:3px}.alanaqa__tags li{font-size:.64rem;padding:2px 6px}.alanaqa__credit{font-size:.66rem}}
 @media(prefers-reduced-motion:reduce){.alanaqa__skeleton{animation:none}}
 `;
