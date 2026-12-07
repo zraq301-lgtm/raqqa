@@ -272,5 +272,6 @@ const CSS = `
 .alanaqa__more{display:flex;justify-content:center;margin:18px 0 8px}
 .alanaqa__more button{background:#9d536c;color:#fff;border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:.9rem;cursor:pointer}
 .alanaqa__more button:disabled{opacity:.6;cursor:default}
+@media(max-width:520px){.alanaqa__media{height:150px}.alanaqa__body{padding:8px 9px 10px}.alanaqa__body h3{font-size:.86rem}.alanaqa__body p{font-size:.76rem}}
 @media(prefers-reduced-motion:reduce){.alanaqa__skeleton{animation:none}}
 `;

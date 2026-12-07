@@ -248,8 +248,8 @@ const EleganceSection = () => {
         /* تصميم شارة الـ ID بشكل متناسق فوق الكارت */
         .post-id-badge { position: absolute; top: 6px; left: 12px; background: #f2eae4; color: #8d6e63; font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; font-weight: bold; direction: ltr; }
 
-        .main-featured-image { width: 100%; max-height: min(58vh, 520px); overflow: hidden; background: #f4f0ed; }
-        .main-featured-image img { width: 100%; max-height: min(58vh, 520px); display: block; object-fit: cover; object-position: center; }
+        .main-featured-image { width: 100%; max-height: min(52vw, 360px); overflow: hidden; background: #f4f0ed; }
+        .main-featured-image img { width: 100%; height: min(52vw, 360px); max-height: 360px; display: block; object-fit: cover; object-position: center; }
         .content { padding: 20px; }
         .wp-html-content { text-align: right; color: #4a3f35; font-size: 1.1rem; }
         .wp-html-content img, .wp-html-content video, .wp-html-content iframe { max-width: 100% !important; height: auto !important; border-radius: 10px; margin: 10px 0; display: block; }
@@ -264,6 +264,11 @@ const EleganceSection = () => {
 
         .single-comment { background: #ffffff; padding: 10px; border-radius: 12px; margin-bottom: 8px; border-right: 4px solid #b08968; text-align: right; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
         .loading-screen { height: 100vh; display: flex; justify-content: center; align-items: center; color: #b08968; font-weight: bold; font-family: 'Tajawal'; background: #fdf8f5; }
+        @media (max-width: 520px) {
+          .main-featured-image { max-height: 280px; }
+          .main-featured-image img { height: 280px; max-height: 280px; }
+          .wp-html-content img, .wp-html-content video, .wp-html-content iframe { max-height: 280px !important; object-fit: contain; }
+        }
       `}</style>
     </div>
   );
