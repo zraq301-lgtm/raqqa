@@ -60,7 +60,7 @@ const VideoLibrary = () => {
       const rawItems = Array.isArray(page.items) ? page.items : [];
       const incomingVideos = rawItems.map((item, index) => ({
         id: item.id || `vid_${offset + index}`,
-        title: item.article?.title || 'فيديو تعليمي',
+        title: typeof item.article?.title === 'string' ? item.article.title.trim() : '',
         body: item.article?.body || '',
         url: item.media?.videoUrl || (item.article?.embeddedMedia?.type === 'video' ? item.article.embeddedMedia.url : ''),
         imageUrl: item.media?.imageUrl || (item.article?.embeddedMedia?.type === 'image' ? item.article.embeddedMedia.url : ''),
@@ -75,7 +75,7 @@ const VideoLibrary = () => {
     } catch (error) {
       if (currentRequest === requestSequence.current) {
         console.error('تعذر جلب بيانات مكتبة الفيديوهات:', error);
-        setLoadError('تعذر تحميل الفيديوهات الآن. تحققي من الاتصال ثم أعيدي المحاولة.');
+        setLoadError('تعذر تحميل الفيديوهات الآن.');
       }
     } finally {
       if (currentRequest === requestSequence.current) {
@@ -152,12 +152,6 @@ const VideoLibrary = () => {
           margin-left: 8px;
           font-size: 0.9rem;
         }
-        .video-library-status {
-          margin: 0 0 12px;
-          color: #856477;
-          text-align: center;
-          font-size: 0.8rem;
-        }
         .video-library-error {
           display: flex;
           align-items: center;
@@ -213,11 +207,12 @@ const VideoLibrary = () => {
       </header>
 
       <main style={scrollContentStyle}>
-        {videos.length > 0 && <p className="video-library-status" aria-live="polite">تم تحميل {videos.length} فيديو{hasMore ? '، ويمكنك عرض المزيد على دفعات' : ''}.</p>}
         {videos.length === 0 && !loading && !loadError && <div className="video-library-empty">لا توجد فيديوهات في هذا التصنيف حاليًا.</div>}
         <div style={videoGridStyle}>
-          {videos.map((video, index) => (
-            <div key={video.id || index} id={`video-card-${video.id || index}`} className="video-card-elegant">
+          {videos.map((video, index) => {
+            const categoryLabel = categories.find((category) => category.id === video.category)?.label.split(' ').slice(1).join(' ');
+            return (
+              <div key={video.id || index} id={`video-card-${video.id || index}`} className="video-card-elegant">
               {video.url ? (
                 <VideoPlayer
                   url={video.url}
@@ -228,21 +223,20 @@ const VideoLibrary = () => {
                   nextUrl={videos[index + 1]?.url}
                   onPrevious={() => focusVideo(index - 1)}
                   onNext={() => focusVideo(index + 1)}
+                  showYoutubeStatus={false}
+                  showNavigationLabel={false}
                 />
               ) : (
-                <div style={videoFrameWrapper}>
-                  {video.imageUrl
-                    ? <img src={video.imageUrl} alt={video.title} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#fceaf2', color: '#a04370', fontWeight: 700 }}>📝 مقال</div>}
-                </div>
+                video.imageUrl ? <div style={videoFrameWrapper}><img src={video.imageUrl} alt={video.title} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /></div> : null
               )}
               <div style={videoInfoStyle}>
-                <span style={badgeStyle}>{categories.find((category) => category.id === video.category)?.label.split(' ')[1] || 'عام'}</span>
-                <h3 style={videoTitleStyle}>{video.title}</h3>
+                {categoryLabel && <span style={badgeStyle}>{categoryLabel}</span>}
+                {video.title && <h3 style={videoTitleStyle}>{video.title}</h3>}
                 {video.body && <p style={{ margin: '8px 0 0', color: '#66545f', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{video.body}</p>}
               </div>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
 
         {loadError && <div className="video-library-error" role="alert">{loadError}<button type="button" onClick={retryLoading}>إعادة المحاولة</button></div>}
@@ -251,7 +245,6 @@ const VideoLibrary = () => {
             <button type="button" className="video-load-more" onClick={loadMore} disabled={loadingMore || loading}>
               {loadingMore ? 'جاري تحميل الدفعة التالية…' : 'عرض المزيد'}
             </button>
-            <small style={{ color: '#856477' }}>تُحمّل الفيديوهات على دفعات لتسهيل التصفح.</small>
           </div>
         )}
       </main>

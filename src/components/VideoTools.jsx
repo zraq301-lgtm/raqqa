@@ -37,7 +37,7 @@ export function VideoAdSlot() {
   return <div className="video-ad-slot" role="complementary" aria-label="إعلان"><AdBanner placement="banner" /></div>;
 }
 
-export function VideoActions({ url, title = 'فيديو من رقة', previousUrl, nextUrl, onPrevious, onNext, showAd = true, showYoutubeOpen = true }) {
+export function VideoActions({ url, title = 'فيديو من رقة', previousUrl, nextUrl, onPrevious, onNext, showAd = true, showYoutubeOpen = true, showYoutubeStatus = true, showNavigationLabel = true }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const youtube = isYoutubeUrl(url);
@@ -56,10 +56,10 @@ export function VideoActions({ url, title = 'فيديو من رقة', previousUr
       {downloadable && <button type="button" onClick={download} disabled={busy} className="video-action-button video-download-button"><Download size={16} />{busy ? 'جاري التنزيل…' : 'تحميل الفيديو'}</button>}
       {youtube && (showYoutubeOpen
         ? <a className="video-action-button video-open-button" href={url} target="_blank" rel="noreferrer"><ExternalLink size={16} />فتح الفيديو</a>
-        : <span className="video-action-button" role="status" style={{ background: '#fceaf2', color: '#9f245d', cursor: 'default' }}><Film size={16} />يعمل داخل التطبيق</span>)}
+        : showYoutubeStatus && <span className="video-action-button" role="status" style={{ background: '#fceaf2', color: '#9f245d', cursor: 'default' }}><Film size={16} />يعمل داخل التطبيق</span>)}
       {(previousUrl || nextUrl) && <div className="video-navigation" aria-label="التنقل بين الفيديوهات">
         <button type="button" onClick={onPrevious} disabled={!previousUrl || !onPrevious}><ChevronRight size={17} />السابق</button>
-        <span><Film size={14} /> التنقل بين الفيديوهات</span>
+        {showNavigationLabel && <span><Film size={14} /> التنقل بين الفيديوهات</span>}
         <button type="button" onClick={onNext} disabled={!nextUrl || !onNext}>التالي<ChevronLeft size={17} /></button>
       </div>}
     </div>
@@ -69,7 +69,7 @@ export function VideoActions({ url, title = 'فيديو من رقة', previousUr
   </>;
 }
 
-export default function VideoPlayer({ url, title = 'فيديو من رقة', className = '', showAd = true, previousUrl, nextUrl, onPrevious, onNext, showYoutubeOpen = true }) {
+export default function VideoPlayer({ url, title = 'فيديو من رقة', className = '', showAd = true, previousUrl, nextUrl, onPrevious, onNext, showYoutubeOpen = true, showYoutubeStatus = true, showNavigationLabel = true }) {
   if (!url) return null;
   if (isYoutubeUrl(url)) {
     const embedUrl = youtubeEmbedUrl(url);
@@ -77,12 +77,12 @@ export default function VideoPlayer({ url, title = 'فيديو من رقة', cla
       {embedUrl
         ? <div className="video-player-frame"><iframe src={embedUrl} title={title} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div>
         : <div className="video-player-fallback" role="alert">تعذر تشغيل رابط YouTube داخل التطبيق لأن معرّف الفيديو غير صالح.</div>}
-      <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} showYoutubeOpen={showYoutubeOpen} />
+      <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} showYoutubeOpen={showYoutubeOpen} showYoutubeStatus={showYoutubeStatus} showNavigationLabel={showNavigationLabel} />
       <style>{`.video-player-frame,.video-player-fallback{position:relative;width:100%;aspect-ratio:16/9;border-radius:13px;overflow:hidden;background:#241a20}.video-player-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.video-player-fallback{display:grid;place-items:center;padding:16px;box-sizing:border-box;color:#fff;text-align:center;font:700 14px/1.6 Tajawal,sans-serif}`}</style>
     </div>;
   }
   return <div className={className}>
     <video src={url} controls playsInline preload="metadata" style={{ width: '100%', display: 'block', borderRadius: 13 }} />
-    <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} showYoutubeOpen={showYoutubeOpen} />
+    <VideoActions url={url} title={title} showAd={showAd} previousUrl={previousUrl} nextUrl={nextUrl} onPrevious={onPrevious} onNext={onNext} showYoutubeOpen={showYoutubeOpen} showYoutubeStatus={showYoutubeStatus} showNavigationLabel={showNavigationLabel} />
   </div>;
 }
