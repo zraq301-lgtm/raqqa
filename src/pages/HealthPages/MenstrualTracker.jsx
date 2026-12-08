@@ -20,6 +20,44 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const readStoredRecord = (key) => {
+  const value = readStoredJson(key, {});
+  return isRecord(value) ? value : {};
+};
+const normalizePrediction = (value) => {
+  if (!isRecord(value)) return null;
+  const normalized = { ...value };
+  for (const key of ['nextDate', 'nextEnd', 'fertility', 'ovulation', 'nextDateRaw', 'nextEndRaw', 'fertileStartRaw', 'fertileEndRaw', 'ovulationRaw']) {
+    if (typeof normalized[key] !== 'string') normalized[key] = '';
+  }
+  return normalized;
+};
+const readStoredPrediction = () => {
+  const value = readStoredJson('last_prediction', null);
+  return normalizePrediction(value);
+};
+const readStoredMessages = () => {
+  const value = readStoredJson('chat_history', []);
+  if (!Array.isArray(value)) return [];
+  return value.filter(isRecord).map((message, index) => ({
+    id: message.id ?? `legacy-${index}`,
+    role: message.role === 'user' ? 'user' : 'ai',
+    content: typeof message.content === 'string' ? message.content : '',
+    image: typeof message.image === 'string' ? message.image : null,
+    time: typeof message.time === 'string' ? message.time : '',
+  }));
+};
+const readStoredNotes = () => {
+  const value = readStoredJson('saved_notes', []);
+  if (!Array.isArray(value)) return [];
+  return value.filter(isRecord).map((note, index) => ({
+    ...note,
+    id: note.id ?? `legacy-${index}`,
+    content: typeof note.content === 'string' ? note.content : '',
+  }));
+};
+
 // --- مكون الساعة المطور للدورة الشمسية الفعلية، وليس شهرًا قمريًا ثابتًا ---
 const PeriodClock = ({ prediction, startDate, cycleDuration = 28, periodDays = 5 }) => {
   const [rotation, setRotation] = useState(0);
@@ -104,8 +142,8 @@ const CycleCalendar = ({ prediction }) => {
 };
 
 const MenstrualTracker = () => {
-  const [data, setData] = useState(() => readStoredJson('menstrual_data', {}));
-  const [prediction, setPrediction] = useState(() => readStoredJson('last_prediction', null));
+  const [data, setData] = useState(() => readStoredRecord('menstrual_data'));
+  const [prediction, setPrediction] = useState(readStoredPrediction);
   const [reminderTime, setReminderTime] = useState(() => {
     try { return localStorage.getItem('menstrual_reminder_time') || '09:00'; } catch { return '09:00'; }
   });
@@ -114,8 +152,8 @@ const MenstrualTracker = () => {
   const [showChat, setShowChat] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatImage, setChatImage] = useState(null);
-  const [chatHistory, setChatHistory] = useState(() => readStoredJson('chat_history', []));
-  const [savedNotes, setSavedNotes] = useState(() => readStoredJson('saved_notes', []));
+  const [chatHistory, setChatHistory] = useState(readStoredMessages);
+  const [savedNotes, setSavedNotes] = useState(readStoredNotes);
   const [openAccordion, setOpenAccordion] = useState(1);
   const [showSavedList, setShowSavedList] = useState(false);
 
@@ -137,7 +175,7 @@ const MenstrualTracker = () => {
         if (!cloudRecord || cancelled) return;
         let cloudData = cloudRecord.data;
         if (typeof cloudData === 'string') cloudData = JSON.parse(cloudData);
-        if (!cloudData || typeof cloudData !== 'object') return;
+        if (!isRecord(cloudData)) return;
 
         const localRecords = readStoredJson('menstrual_records', []);
         const newestLocalTime = (Array.isArray(localRecords) ? localRecords : []).reduce((latest, record) => Math.max(latest, Date.parse(record.savedAt || record.recordedAt) || 0), 0);
@@ -145,9 +183,9 @@ const MenstrualTracker = () => {
         const cloudTime = Date.parse(cloudSavedAt) || 0;
         if (!cloudTime || cloudTime < newestLocalTime || cancelled) return;
 
-        const restoredData = cloudData.data && typeof cloudData.data === 'object' ? cloudData.data : {};
-        const restoredPrediction = cloudData.prediction || null;
-        const restoredTime = cloudData.reminderTime || '09:00';
+        const restoredData = isRecord(cloudData.data) ? cloudData.data : {};
+        const restoredPrediction = normalizePrediction(cloudData.prediction);
+        const restoredTime = typeof cloudData.reminderTime === 'string' ? cloudData.reminderTime : '09:00';
         setData(restoredData);
         setPrediction(restoredPrediction);
         setReminderTime(restoredTime);
@@ -178,7 +216,10 @@ const MenstrualTracker = () => {
     });
   };
 
-  const displayValue = (value) => Array.isArray(value) ? value.join('، ') : (value || '');
+  const displayValue = (value) => {
+    if (Array.isArray(value)) return value.map((item) => (typeof item === 'string' || typeof item === 'number' ? String(item) : '')).filter(Boolean).join('، ');
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  };
 
   const saveMenstrualSelection = async (selectedData, nextPrediction, selectedReminderTime) => {
     const savedAt = new Date().toISOString();
@@ -449,7 +490,7 @@ const MenstrualTracker = () => {
                 if (field.type === 'date' || field.type === 'time') return (
                   <div key={field.name}>
                     <label style={{ fontSize: '11px', color: '#999' }}>{field.name}</label>
-                    <input type={field.type} style={styles.input} value={field.type === 'time' ? reminderTime : (value || '')} onChange={(e) => field.type === 'time' ? setReminderTime(e.target.value) : setData({ ...data, [key]: e.target.value })} />
+                    <input type={field.type} style={styles.input} value={field.type === 'time' ? reminderTime : (typeof value === 'string' ? value : '')} onChange={(e) => field.type === 'time' ? setReminderTime(e.target.value) : setData({ ...data, [key]: e.target.value })} />
                   </div>
                 );
                 return (
