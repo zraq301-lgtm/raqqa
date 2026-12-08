@@ -44,8 +44,8 @@ const getRequestHeaders = (includeContentType = true) => (
 );
 
 export const getAdminTokenHeaders = () => {
-  const token = getAdminApiToken();
-  return token ? { 'X-Admin-Token': token } : {};
+  const token = getAdminApiToken().replace(/^Bearer\s+/i, '').trim();
+  return token ? { 'X-Admin-Token': token, Authorization: `Bearer ${token}` } : {};
 };
 
 const parseResponse = async (response) => {
