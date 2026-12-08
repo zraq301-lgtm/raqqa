@@ -3,12 +3,10 @@ import React, { useState, useEffect } from 'react';
 import { Share } from '@capacitor/share';
 import { fetchPageData } from '../../services/adminService';
 import VideoPlayer from '../../components/VideoTools';
-import AlanaqaGallery from '../../components/AlanaqaGallery';
 import SwingContentIndex, { getSwingMaterialId } from '../../components/SwingContentIndex';
 
 const EleganceSection = () => {
   const [articles, setArticles] = useState([]);
-  const [galleryItems, setGalleryItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [likes, setLikes] = useState({});
   const [comments, setComments] = useState({});
@@ -56,7 +54,6 @@ const EleganceSection = () => {
           rawItems = [result];
         }
 
-        setGalleryItems(rawItems);
         const formattedPosts = rawItems.map((item, index) => {
           const videoUrl = item.media?.videoUrl && item.media.videoUrl.trim() !== "" ? item.media.videoUrl : null;
           const imageUrl = item.media?.imageUrl && item.media.imageUrl.trim() !== "" ? item.media.imageUrl : null;
@@ -146,7 +143,6 @@ const EleganceSection = () => {
     <div className="main-wrapper" dir="rtl">
 
       <div className="container">
-        <AlanaqaGallery items={galleryItems} loading={loading} />
         <SwingContentIndex items={articles} scope={PAGE_NAME} loading={loading} />
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#8d6e63', marginTop: '30px', fontFamily: 'Tajawal' }}>{loading ? 'لحظات من الأناقة...' : 'لا توجد منشورات حالياً في هذا القسم'}</div>
