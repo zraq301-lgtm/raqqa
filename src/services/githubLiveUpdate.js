@@ -16,7 +16,8 @@ let updateCheckPromise = null;
 async function fetchManifest() {
   let lastError;
   for (const baseUrl of MANIFEST_URLS) {
-    const url = `${baseUrl}?client=v2`;
+    const separator = baseUrl.includes('?') ? '&' : '?';
+    const url = `${baseUrl}${separator}client=v3&t=${Date.now()}`;
     try {
       if (Capacitor.isNativePlatform()) {
         const response = await CapacitorHttp.get({ url, headers: { Accept: 'application/json' } });
