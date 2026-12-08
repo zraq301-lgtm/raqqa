@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { apiUrl } from '../config/apiConfig';
+import { isCacheFresh, readPageCache, writePageCache } from '../services/contentCache';
 
 const defaultSettings = {
   primaryColor: '#e94d7b',
@@ -19,6 +20,7 @@ const defaultSettings = {
   },
 };
 const AppThemeContext = createContext(defaultSettings);
+const THEME_CACHE_KEY = 'global:theme-settings';
 
 function safeSettings(payload) {
   const settings = payload?.settings || payload || {};
@@ -87,19 +89,36 @@ export default function AppThemeProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    let loading = false;
     const load = async () => {
+      if (loading) return;
+      loading = true;
       try {
-        const response = await fetch(`${apiUrl('api/settings/theme')}?t=${Date.now()}`, { cache: 'no-store' });
+        const cached = await readPageCache(THEME_CACHE_KEY);
+        const cachedSettings = cached?.items?.[0];
+        if (cachedSettings && active) setSettings(safeSettings(cachedSettings));
+        if (isCacheFresh(cached)) return;
+
+        const response = await fetch(apiUrl('api/settings/theme'), { cache: 'no-store' });
         if (!response.ok) return;
         const payload = await response.json();
+        await writePageCache(THEME_CACHE_KEY, [payload]);
         if (active) setSettings(safeSettings(payload));
       } catch (error) {
         console.debug('[Raqqa] Theme settings unavailable; using defaults.', error?.message || error);
+      } finally {
+        loading = false;
       }
     };
-    load();
-    const timer = window.setInterval(load, 60_000);
-    return () => { active = false; window.clearInterval(timer); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    void load();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   useEffect(() => {

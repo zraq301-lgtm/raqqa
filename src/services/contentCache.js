@@ -5,7 +5,7 @@ import { hydrateOfflineMedia } from './offlineMediaCache';
 
 const CACHE_VERSION = 'v3';
 const RECENT_CACHE_VERSION = 'v3';
-export const CONTENT_CACHE_TTL_MS = 15 * 60 * 1000;
+export const CONTENT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 const keyFor = (kind, value = '') => `raqqa_${CACHE_VERSION}_content_${kind}_${encodeURIComponent(value)}`;
 const recentKey = () => `raqqa_${RECENT_CACHE_VERSION}_content_recent_`;
@@ -79,11 +79,11 @@ const writePersistentEntry = async (kind, value, entry, version = '') => {
 export const readPageCache = async (pageName) => {
   const entry = await readPersistentEntry('page', pageName) || await readEntry(keyFor('page', pageName));
   if (!entry || !Array.isArray(entry.items)) return null;
-  return { items: await hydrateOfflineMedia(entry.items), savedAt: Number(entry.savedAt) || 0 };
+  return { ...entry, items: await hydrateOfflineMedia(entry.items), savedAt: Number(entry.savedAt) || 0 };
 };
 
-export const writePageCache = async (pageName, items) => {
-  const entry = { items: Array.isArray(items) ? items : [], savedAt: Date.now() };
+export const writePageCache = async (pageName, items, metadata = {}) => {
+  const entry = { ...metadata, items: Array.isArray(items) ? items : [], savedAt: Date.now() };
   if (await writePersistentEntry('page', pageName, entry)) return;
   await writeEntry(keyFor('page', pageName), entry);
 };
@@ -100,4 +100,4 @@ export const writeRecentCache = async (items) => {
   await writeEntry(recentKey(), entry);
 };
 
-export const isCacheFresh = (entry) => Boolean(entry?.savedAt && Date.now() - entry.savedAt < CONTENT_CACHE_TTL_MS);
+export const isCacheFresh = (entry, ttlMs = CONTENT_CACHE_TTL_MS) => Boolean(entry?.savedAt && Date.now() - entry.savedAt < ttlMs);

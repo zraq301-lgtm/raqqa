@@ -88,7 +88,7 @@ export default function RecentContentFeed() {
       }
     };
     load();
-    const refreshTimer = window.setInterval(load, 15 * 60 * 1000);
+    const refreshTimer = window.setInterval(load, 60 * 60 * 1000);
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
