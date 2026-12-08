@@ -18,6 +18,8 @@ import {
   writeStoredJson,
 } from '../../services/menstrualTrackerService';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 // --- مكون الساعة المطور للدورة الشمسية الفعلية، وليس شهرًا قمريًا ثابتًا ---
 const PeriodClock = ({ prediction, startDate, cycleDuration = 28, periodDays = 5 }) => {
   const [rotation, setRotation] = useState(0);

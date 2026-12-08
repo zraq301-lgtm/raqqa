@@ -369,15 +369,20 @@ const PregnancyMonitor = () => {
             {sections.map((sec, i) => (
               <div key={sec.id} style={mergedStyles.sectionCard}>
                 <div style={mergedStyles.sectionHeader} onClick={() => setOpenIdx(openIdx === i ? null : i)}>
-              <span style={{fontSize:'1.1rem'}}>{sec.emoji} {sec.title} <small style={mergedStyles.sectionProgress}>{sec.fields.filter((field) => Boolean(data[`${sec.id}-${field}`])).length}/{sec.fields.length}</small></span>
+              <span style={{fontSize:'1.1rem'}}>{sec.emoji} {sec.title} <small style={mergedStyles.sectionProgress}>{sec.fields.filter((field) => { const value = data[`${sec.id}-${field}`]; return Boolean(value) && value !== 'تم الإنجاز'; }).length}/{sec.fields.length}</small></span>
               <span>{openIdx === i ? '▲' : '▼'}</span>
             </div>
             {openIdx === i && (
               <div style={mergedStyles.verticalList}>
                 {sec.fields.map((f) => {
                   const key = `${sec.id}-${f}`;
-                  const checked = Boolean(data[key]);
-                  return <label key={key} style={{ ...mergedStyles.checkInput, ...(checked ? mergedStyles.checkInputChecked : {}) }}><span>{f}</span><input type="checkbox" aria-label={f} checked={checked} onChange={() => updateData(key, checked ? '' : 'تم الإنجاز')} style={mergedStyles.hiddenCheckbox} /><span style={{ ...mergedStyles.checkMark, ...(checked ? mergedStyles.checkMarkChecked : {}) }}>✓</span></label>;
+                  const savedValue = data[key];
+                  const value = typeof savedValue === 'string' && savedValue !== 'تم الإنجاز' ? savedValue : typeof savedValue === 'number' ? String(savedValue) : '';
+                  const numericField = /الوزن|الطول|نسبة|محيط|BMI|مدة التمرين|عدد الخطوات|السعرات|البروتين|الألياف|الدهون الصحية|الكربوهيدرات|كمية الماء|ساعات النوم|تغير الوزن|الاحتباس/.test(f);
+                  return <label key={key} style={mergedStyles.fieldEntry}>
+                    <span style={mergedStyles.fieldEntryLabel}>{f}</span>
+                    <input type="text" inputMode={numericField ? 'decimal' : 'text'} aria-label={`${sec.title}: ${f}`} placeholder={`اكتبي ${f} هنا`} value={value} onChange={(event) => updateData(key, event.target.value)} style={mergedStyles.input} />
+                  </label>;
                 })}
                 <button style={mergedStyles.saveSectionBtn} onClick={() => handleSectionAction(sec)} disabled={isLoading}>
                     {isLoading ? "جاري التحليل..." : "حفظ وتحليل البيانات 💾"}
@@ -448,9 +453,11 @@ const mergedStyles = {
   sectionCard: { background: '#fff', borderRadius: '20px', marginBottom: '15px', border: '1px solid #f3e5f5', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' },
   sectionHeader: { padding: '18px 20px', display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', color: '#4a148c' },
   verticalList: { padding: '20px', background: '#fffafb', display: 'flex', flexDirection: 'column', gap: '15px' },
+  fieldEntry: { display: 'flex', flexDirection: 'column', gap: '7px', padding: '11px', borderRadius: '13px', border: '1px solid #eadcf2', background: '#fff', color: '#5b2679' },
+  fieldEntryLabel: { fontSize: '13px', fontWeight: '700' },
   inputGroup: { display: 'flex', flexDirection: 'column', gap: '5px' },
   label: { fontSize: '13px', color: '#7b1fa2', fontWeight: '600' },
-  input: { padding: '12px', borderRadius: '12px', border: '1px solid #ddd', fontSize: '16px' },
+  input: { width: '100%', boxSizing: 'border-box', padding: '12px', borderRadius: '12px', border: '1px solid #ddd', fontSize: '16px', background: '#fff', color: '#3c2a41', outlineColor: '#7b1fa2' },
   checkInput: { minHeight: '50px', padding: '10px 11px', borderRadius: '13px', border: '1px solid #eadcf2', background: '#fff', color: '#5b2679', font: 'inherit', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', textAlign: 'right', cursor: 'pointer', transition: 'transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease' },
   checkInputChecked: { background: '#f3e5f5', borderColor: '#7b1fa2', boxShadow: '0 5px 14px rgba(123,31,162,.14)' },
   checkMark: { width: '23px', height: '23px', flex: '0 0 23px', borderRadius: '7px', border: '2px solid #d8c1e3', color: 'transparent', display: 'grid', placeItems: 'center', transition: 'all .18s ease' },
