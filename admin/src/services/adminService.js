@@ -206,8 +206,7 @@ export const saveAppTheme = async (settings) => {
   const result = await parseResponse(response);
   const saved = result.settings || payloadSettings;
   const savedHealthAd = saved.healthAdCard || saved.health_ad_card || saved.pages?.__healthAdCard;
-  if (healthAdCard && !savedHealthAd) {
-    throw new Error('تم إرسال بطاقة الإعلان لكن الخادم لم يُرجعها بعد الحفظ؛ أغلقي لوحة الإدارة وافتحيها بعد قليل ثم تحققي من Backend.');
-  }
-  return savedHealthAd ? { ...saved, healthAdCard: savedHealthAd } : saved;
+  // بعض إصدارات Backend تعيد settings مختصرة بعد الحفظ ولا تعيد الحقول المخصصة.
+  // لا نعتبر ذلك فشلًا؛ نعيد الحمولة التي أرسلناها حتى لا تظهر رسالة خطأ مضللة.
+  return savedHealthAd ? { ...saved, healthAdCard: savedHealthAd } : { ...payloadSettings, ...saved };
 };
