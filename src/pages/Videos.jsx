@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { fetchPageData } from '../services/adminService';
 import VideoPlayer from '../components/VideoTools';
 
@@ -23,6 +24,7 @@ const VideoLibrary = () => {
   const [hasMore, setHasMore] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
   const [loadError, setLoadError] = useState('');
+  const [expandedVideoId, setExpandedVideoId] = useState(null);
   const requestSequence = useRef(0);
 
   const categories = [
@@ -89,7 +91,17 @@ const VideoLibrary = () => {
     void fetchVideosFromServer({ categoryId: 'all', offset: 0 });
   }, []);
 
+  useEffect(() => {
+    if (!expandedVideoId) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setExpandedVideoId(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedVideoId]);
+
   const filterVideos = (categoryId) => {
+    setExpandedVideoId(null);
     setActiveTab(categoryId);
     setVideos([]);
     setNextOffset(0);
@@ -177,6 +189,15 @@ const VideoLibrary = () => {
           cursor: pointer;
         }
         .video-load-more:disabled { opacity: .65; cursor: wait; }
+        .video-fullscreen-shell { position: relative; width: 100%; }
+        .video-fullscreen-shell.is-expanded { position: fixed; inset: 0; z-index: 10001; width: 100vw; height: 100dvh; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .video-fullscreen-shell.is-expanded .video-library-player { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+        .video-fullscreen-shell.is-expanded .video-player-frame { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+        .video-fullscreen-shell.is-expanded .video-player-frame iframe { width: 100%; height: 100%; border-radius: 0; }
+        .video-fullscreen-shell.is-expanded .video-library-player video { width: 100%; height: 100%; max-height: 100%; object-fit: contain; border-radius: 0 !important; }
+        .video-fullscreen-shell.is-expanded .video-actions, .video-fullscreen-shell.is-expanded .video-ad-slot, .video-fullscreen-shell.is-expanded .video-action-status { display: none !important; }
+        .video-fullscreen-toggle { position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 12px; border: 1px solid rgba(255,255,255,.25); border-radius: 50px; background: rgba(19,15,19,.72); color: #fff; font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+        .video-fullscreen-shell.is-expanded .video-fullscreen-toggle { top: calc(env(safe-area-inset-top) + 10px); right: 10px; }
         .video-library-empty {
           padding: 25px 16px;
           border: 1px dashed rgba(255,77,125,.35);
@@ -214,18 +235,31 @@ const VideoLibrary = () => {
             return (
               <div key={video.id || index} id={`video-card-${video.id || index}`} className="video-card-elegant">
               {video.url ? (
-                <VideoPlayer
-                  url={video.url}
-                  title={video.title}
-                  showAd={false}
-                  showYoutubeOpen={false}
-                  previousUrl={videos[index - 1]?.url}
-                  nextUrl={videos[index + 1]?.url}
-                  onPrevious={() => focusVideo(index - 1)}
-                  onNext={() => focusVideo(index + 1)}
-                  showYoutubeStatus={false}
-                  showNavigationLabel={false}
-                />
+                <div className={`video-fullscreen-shell ${expandedVideoId === String(video.id) ? 'is-expanded' : ''}`}>
+                  <VideoPlayer
+                    url={video.url}
+                    title={video.title}
+                    className="video-library-player"
+                    showAd={false}
+                    showYoutubeOpen={false}
+                    previousUrl={videos[index - 1]?.url}
+                    nextUrl={videos[index + 1]?.url}
+                    onPrevious={() => focusVideo(index - 1)}
+                    onNext={() => focusVideo(index + 1)}
+                    showYoutubeStatus={false}
+                    showNavigationLabel={false}
+                  />
+                  <button
+                    type="button"
+                    className="video-fullscreen-toggle"
+                    onClick={() => setExpandedVideoId((current) => current === String(video.id) ? null : String(video.id))}
+                    aria-label={expandedVideoId === String(video.id) ? 'تصغير الفيديو' : 'توسيع الفيديو إلى ملء الشاشة'}
+                    aria-pressed={expandedVideoId === String(video.id)}
+                  >
+                    {expandedVideoId === String(video.id) ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+                    <span>{expandedVideoId === String(video.id) ? 'تصغير' : 'توسيع الشاشة'}</span>
+                  </button>
+                </div>
               ) : (
                 video.imageUrl ? <div style={videoFrameWrapper}><img src={video.imageUrl} alt={video.title} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /></div> : null
               )}
