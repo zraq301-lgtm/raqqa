@@ -183,13 +183,20 @@ jobs:
           AAB=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -n 1)
           jarsigner -keystore raqqa-release.jks -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" "$AAB" "$KEY_ALIAS"
           APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/34.0.0/apksigner"
+          ZIPALIGN="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/34.0.0/zipalign"
           if [ ! -x "$APKSIGNER" ]; then
             APKSIGNER=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           fi
+          if [ ! -x "$ZIPALIGN" ]; then
+            ZIPALIGN=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -type f -name zipalign | sort -V | tail -n 1)
+          fi
           test -x "$APKSIGNER"
-          "$APKSIGNER" sign --ks raqqa-release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK_SIGNED" "$APK_UNSIGNED"
+          test -x "$ZIPALIGN"
+          APK_ALIGNED="${APK_UNSIGNED%.apk}-aligned.apk"
+          "$ZIPALIGN" -f -p 4 "$APK_UNSIGNED" "$APK_ALIGNED"
+          "$APKSIGNER" sign --ks raqqa-release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$APK_SIGNED" "$APK_ALIGNED"
           "$APKSIGNER" verify --verbose "$APK_SIGNED"
-          rm -f "$APK_UNSIGNED"
+          rm -f "$APK_UNSIGNED" "$APK_ALIGNED"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
