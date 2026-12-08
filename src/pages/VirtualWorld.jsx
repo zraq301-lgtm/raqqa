@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { fetchPageData } from '../services/adminService';
 import VideoPlayer from '../components/VideoTools';
 
@@ -36,6 +37,7 @@ const VirtualWorld = () => {
   const [activeVideo, setActiveVideo] = useState(null);
   const [isVRMode, setIsVRMode] = useState(true);
   const [failedThumbnails, setFailedThumbnails] = useState({});
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const PAGE_NAME = 'مملكة الاسترخاء';
 
@@ -96,6 +98,25 @@ const VirtualWorld = () => {
     setFailedThumbnails((current) => ({ ...current, [trip.id]: true }));
   };
 
+  const closeVideo = () => {
+    setActiveVideo(null);
+    setIsFullscreen(false);
+  };
+
+  useEffect(() => {
+    if (!activeVideo) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      if (isFullscreen) setIsFullscreen(false);
+      else {
+        setActiveVideo(null);
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeVideo, isFullscreen]);
+
   if (loading) {
     return (
       <div style={{ ...styles.container, display: 'flex', justifyContent: 'center', alignItems: 'center' }} role="status">
@@ -122,15 +143,28 @@ const VirtualWorld = () => {
       </header>
 
       {activeVideo && (
-        <div style={styles.overlay} role="dialog" aria-modal="true" aria-label={activeVideo.name}>
-          <div style={styles.modalHeader}>
+        <div style={{ ...styles.overlay, ...(isFullscreen ? styles.fullscreenOverlay : {}) }} role="dialog" aria-modal="true" aria-label={activeVideo.name}>
+          <div style={{ ...styles.modalHeader, ...(isFullscreen ? styles.fullscreenHeader : {}) }}>
             <span style={styles.modalTitle}>{activeVideo.name}</span>
-            <button type="button" onClick={() => setActiveVideo(null)} style={styles.closeBtn}>رجوع للقائمة ×</button>
+            <div style={styles.modalActions}>
+              <button
+                type="button"
+                onClick={() => setIsFullscreen((current) => !current)}
+                style={styles.fullscreenBtn}
+                aria-label={isFullscreen ? 'تصغير الفيديو' : 'توسيع الفيديو إلى ملء الشاشة'}
+                aria-pressed={isFullscreen}
+              >
+                {isFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+                <span>{isFullscreen ? 'تصغير' : 'توسيع الشاشة'}</span>
+              </button>
+              <button type="button" onClick={closeVideo} style={styles.closeBtn}>رجوع للقائمة ×</button>
+            </div>
           </div>
-          <div style={styles.modalPlayer}>
+          <div style={{ ...styles.modalPlayer, ...(isFullscreen ? styles.fullscreenPlayer : {}) }}>
             <VideoPlayer
               url={activeVideo.videoId ? getYoutubeUrl(activeVideo.videoId) : activeVideo.sourceUrl}
               title={activeVideo.name || 'فيديو من عالم رقة'}
+              className={isFullscreen ? 'virtual-world-fullscreen-player' : ''}
               showYoutubeOpen={false}
             />
           </div>
@@ -145,7 +179,7 @@ const VirtualWorld = () => {
             {category.description && <p style={styles.sectionDesc}>{category.description}</p>}
             <div style={styles.grid}>
               {category.trips.map((trip) => (
-                <button key={trip.id} type="button" onClick={() => setActiveVideo(trip)} style={styles.card} aria-label={`تشغيل ${trip.name}`}>
+                <button key={trip.id} type="button" onClick={() => { setIsFullscreen(false); setActiveVideo(trip); }} style={styles.card} aria-label={`تشغيل ${trip.name}`}>
                   <span style={styles.thumbnail}>
                     {trip.thumbnailUrl && !failedThumbnails[trip.id]
                       ? <img
@@ -166,6 +200,13 @@ const VirtualWorld = () => {
           </section>
         ))}
       </div>
+      <style>{`
+        .virtual-world-fullscreen-player { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+        .virtual-world-fullscreen-player .video-player-frame { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+        .virtual-world-fullscreen-player .video-player-frame iframe { width: 100%; height: 100%; border-radius: 0; }
+        .virtual-world-fullscreen-player video { width: 100%; height: 100%; max-height: 100%; object-fit: contain; border-radius: 0 !important; }
+        .virtual-world-fullscreen-player .video-actions, .virtual-world-fullscreen-player .video-ad-slot, .virtual-world-fullscreen-player .video-action-status { display: none !important; }
+      `}</style>
     </div>
   );
 };
@@ -192,8 +233,13 @@ const styles = {
   emptyState: { padding: '25px 15px', borderRadius: '17px', background: '#fff', border: '1px dashed #dfc7d5', color: '#806a7a', textAlign: 'center' },
   overlay: { position: 'fixed', inset: 0, zIndex: 10000, display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto', boxSizing: 'border-box', padding: 'calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px)', backgroundColor: '#130f13' },
   modalHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '48px' },
+  modalActions: { display: 'flex', alignItems: 'center', gap: '8px', flex: 'none' },
   modalTitle: { color: '#fff', fontSize: '.9rem', lineHeight: 1.5, fontWeight: 700 },
   modalPlayer: { width: '100%', maxWidth: '900px', margin: '0 auto' },
+  fullscreenOverlay: { gap: 0, padding: 0, overflow: 'hidden' },
+  fullscreenHeader: { position: 'absolute', top: 'calc(env(safe-area-inset-top) + 8px)', left: '8px', right: '8px', zIndex: 1, minHeight: 'auto', padding: '8px', borderRadius: '14px', background: 'rgba(19,15,19,.72)' },
+  fullscreenPlayer: { flex: '1 1 auto', width: '100%', height: '100%', minHeight: 0, maxWidth: 'none', margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  fullscreenBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', flex: 'none', padding: '9px 12px', border: '1px solid rgba(255,255,255,.25)', borderRadius: '50px', background: 'rgba(255,255,255,.12)', color: '#fff', font: 'inherit', fontSize: '.8rem', fontWeight: 700, cursor: 'pointer' },
   closeBtn: { flex: 'none', padding: '9px 14px', borderRadius: '50px', border: 'none', backgroundColor: '#FFD1DC', color: '#533744', fontWeight: 'bold', cursor: 'pointer' },
 };
 
