@@ -20,6 +20,7 @@ import {
   saveAdsAdminConnection,
 } from '../services/adsAdminService';
 import { getAppTheme, saveAppTheme } from '../services/adminService';
+import AdminTokenField from '../components/AdminTokenField';
 
 const PLACEMENTS = [
   { id: 'banner', label: 'إعلان بانر', description: 'مساحة ثابتة تظهر ضمن واجهة التطبيق.', defaultAdUnitId: 'ca-app-pub-8025494804759906/8099917959' },
@@ -243,6 +244,8 @@ export default function AdManagement() {
       </div>
 
       {notice && <div className={`notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
+
+      <AdminTokenField title="رمز صلاحية Backend لحفظ بطاقة الصحة" />
 
       <article className="admin-card ads-connection-card">
         <div className="ads-card-heading">
