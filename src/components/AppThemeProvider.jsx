@@ -89,7 +89,7 @@ export default function AppThemeProvider({ children }) {
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch(apiUrl('api/settings/theme'), { cache: 'no-store' });
+        const response = await fetch(`${apiUrl('api/settings/theme')}?t=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) return;
         const payload = await response.json();
         if (active) setSettings(safeSettings(payload));

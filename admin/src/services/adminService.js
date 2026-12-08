@@ -172,7 +172,7 @@ export const deleteAdminTraining = async (id) => {
 };
 
 export const getAppTheme = async () => {
-  const response = await fetch(`${API_BASE}/api/settings/theme`, { cache: 'no-store' });
+  const response = await fetch(`${API_BASE}/api/settings/theme?t=${Date.now()}`, { cache: 'no-store' });
   const result = await parseResponse(response);
   const settings = result.settings || {};
   const storedHealthAd = settings.healthAdCard || settings.health_ad_card || settings.pages?.__healthAdCard;
@@ -182,12 +182,20 @@ export const getAppTheme = async () => {
 export const saveAppTheme = async (settings) => {
   // The API keeps the pages object but older deployments omit top-level branding.
   // Store a namespaced copy there so the admin-controlled logo survives round trips.
+  const healthAdCard = settings.healthAdCard
+    ? {
+      ...settings.healthAdCard,
+      image_url: settings.healthAdCard.imageUrl || settings.healthAdCard.image_url || '',
+      link_url: settings.healthAdCard.linkUrl || settings.healthAdCard.link_url || '',
+    }
+    : undefined;
   const payloadSettings = {
     ...settings,
+    ...(healthAdCard ? { healthAdCard, health_ad_card: healthAdCard } : {}),
     pages: {
       ...(settings.pages || {}),
       __branding: settings.branding,
-      ...(settings.healthAdCard ? { __healthAdCard: settings.healthAdCard } : {}),
+      ...(healthAdCard ? { __healthAdCard: healthAdCard } : {}),
     },
   };
   const response = await fetch(`${API_BASE}/api/settings/theme`, {
@@ -196,5 +204,10 @@ export const saveAppTheme = async (settings) => {
     body: JSON.stringify({ settings: payloadSettings }),
   });
   const result = await parseResponse(response);
-  return result.settings || payloadSettings;
+  const saved = result.settings || payloadSettings;
+  const savedHealthAd = saved.healthAdCard || saved.health_ad_card || saved.pages?.__healthAdCard;
+  if (healthAdCard && !savedHealthAd) {
+    throw new Error('تم إرسال بطاقة الإعلان لكن الخادم لم يُرجعها بعد الحفظ؛ أغلقي لوحة الإدارة وافتحيها بعد قليل ثم تحققي من Backend.');
+  }
+  return savedHealthAd ? { ...saved, healthAdCard: savedHealthAd } : saved;
 };
