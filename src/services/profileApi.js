@@ -46,6 +46,8 @@ export const updateProfile = async (payload) => {
   }
 };
 
+export const deleteProfile = () => cloudflareRequest('api/profile', { method: 'DELETE' });
+
 export const uploadAvatar = async (file) => {
   const form = new FormData();
   form.append('file', file, file.name || `avatar-${Date.now()}.jpg`);

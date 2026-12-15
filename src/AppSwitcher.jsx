@@ -59,6 +59,10 @@ export default function AppSwitcher({ onAuthenticated }) {
   };
 
   const handleUserUpdated = (nextUser) => {
+    if (!nextUser) {
+      setUser(null);
+      return;
+    }
     const updated = updateInternalProfile(nextUser) || nextUser;
     setUser(updated);
   };

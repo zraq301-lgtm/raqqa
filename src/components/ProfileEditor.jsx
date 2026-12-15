@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getProfile, updateProfile, uploadAvatar } from '../services/profileApi';
+import { deleteProfile, getProfile, updateProfile, uploadAvatar } from '../services/profileApi';
 import { signOut } from '../services/authService';
 import { useAppTheme } from './AppThemeProvider';
 
@@ -93,6 +93,19 @@ export default function ProfileEditor({ user, onUpdated, onClose }) {
     catch (error) { setMessage('تعذر تسجيل الخروج. حاولي مرة أخرى.'); setBusy(false); }
   };
 
+  const deleteAccount = async () => {
+    if (!window.confirm('سيتم حذف البروفايل وبياناته نهائيًا من الجهاز والخادم. هل تريدين المتابعة؟')) return;
+    setBusy(true); setMessage('جاري حذف البروفايل والبيانات…');
+    try {
+      await deleteProfile();
+    } catch (error) {
+      console.warn('تعذر حذف النسخة السحابية، سيتم حذف بيانات الجهاز:', error?.message || error);
+    }
+    await signOut();
+    onUpdated?.(null);
+    onClose?.();
+  };
+
   return <div className="profile-editor-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
     <section className="profile-editor profile-editor-full" onClick={(event) => event.stopPropagation()} dir="rtl">
       <button className="profile-editor-close" onClick={onClose} aria-label="إغلاق">×</button>
@@ -115,9 +128,6 @@ export default function ProfileEditor({ user, onUpdated, onClose }) {
         <a className="profile-privacy-link" href="privacy-policy.html">
           قراءة سياسة الخصوصية
         </a>
-        <a className="profile-privacy-link" href="delete-account.html">
-          طلب حذف الحساب والبيانات
-        </a>
         {facebookPageUrl ? (
           <a className="profile-contact-link" href={facebookPageUrl} target="_blank" rel="noopener noreferrer">تواصل معنا</a>
         ) : (
@@ -131,6 +141,9 @@ export default function ProfileEditor({ user, onUpdated, onClose }) {
       <button className="profile-save-button" onClick={save} disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ التغييرات'}</button>
       <button type="button" onClick={logout} disabled={busy} style={{ width: '100%', marginTop: 12, padding: '12px 16px', border: '1px solid #b42318', borderRadius: 14, background: '#fff1f0', color: '#b42318', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>
         تسجيل الخروج وإنشاء حساب آخر
+      </button>
+      <button type="button" onClick={deleteAccount} disabled={busy} style={{ width: '100%', marginTop: 10, padding: '12px 16px', border: 0, borderRadius: 14, background: '#b42318', color: '#fff', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>
+        حذف البروفايل والبيانات نهائيًا
       </button>
     </section>
   </div>;
