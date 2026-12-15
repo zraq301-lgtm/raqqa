@@ -11,7 +11,11 @@ async function request(path, payload) {
     body: JSON.stringify(payload),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result?.detail || result?.error || `تعذر إكمال طلب الذكاء (${response.status}).`);
+  if (!response.ok) {
+    const detail = result?.detail || result?.error;
+    if (response.status === 503) throw new Error('خدمة الذكاء مشغولة مؤقتًا. جرّبي مرة أخرى بعد قليل.');
+    throw new Error(detail || `تعذر إكمال طلب الذكاء (${response.status}).`);
+  }
   return result;
 }
 

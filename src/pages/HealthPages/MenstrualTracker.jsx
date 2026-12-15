@@ -283,8 +283,8 @@ const MenstrualTracker = () => {
 
     const [recordResult, notificationResult] = await cloudWrites;
     const messages = [localSaved && queueSaved ? 'حُفظت البيانات والتذكير على هذا الجهاز.' : 'تمت محاولة الحفظ المحلي لكن مساحة التخزين رفضت بعض البيانات.'];
-    messages.push(recordResult.status === 'fulfilled' ? 'تم حفظ سجل الدورة في مخطط Neon الخاص بحسابك.' : 'تعذر مزامنة سجل الدورة إلى Neon؛ النسخة المحلية باقية.');
-    messages.push(notificationResult.status === 'fulfilled' ? 'تم حفظ موعد الإشعار في Neon.' : 'تعذر حفظ موعد الإشعار في Neon؛ التذكير المحلي باقٍ.');
+    messages.push(recordResult.status === 'fulfilled' ? 'تمت مزامنة سجل الدورة.' : 'تعذر رفع نسخة المزامنة؛ النسخة المحلية باقية.');
+    messages.push(notificationResult.status === 'fulfilled' ? 'تمت مزامنة موعد الإشعار.' : 'تعذر رفع موعد الإشعار؛ التذكير المحلي باقٍ.');
     if (!Capacitor.isNativePlatform()) messages.push('جدولة التنبيه المحلي تتطلب فتح التطبيق على Android.');
     else if (displayPermission !== 'granted') messages.push('إذن عرض الإشعارات غير مفعّل؛ فعّليه من إعدادات Android ليظهر التنبيه.');
     else if (!deviceResult.success) messages.push(`تعذرت جدولة إشعار الجهاز: ${deviceResult.reason || 'خطأ غير معروف'}.`);

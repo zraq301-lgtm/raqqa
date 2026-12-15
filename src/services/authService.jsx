@@ -24,9 +24,13 @@ const createInternalId = () => {
 
 export const getInternalProfile = () => readStoredProfile();
 
-export const signInWithProfile = (name) => {
+export const signInWithProfile = (name, age) => {
   const displayName = String(name || '').trim();
-  if (!displayName) return { success: false, error: 'اكتبي اسم البروفايل أولًا.' };
+  const numericAge = Number(age);
+  if (!displayName) return { success: false, error: 'اكتبي اسمك أولًا.' };
+  if (!Number.isInteger(numericAge) || numericAge < 13 || numericAge > 120) {
+    return { success: false, error: 'اكتبي عمرًا صحيحًا بين 13 و120 سنة.' };
+  }
 
   const existing = readStoredProfile();
   const profile = {
@@ -34,6 +38,7 @@ export const signInWithProfile = (name) => {
     id: existing?.id || createInternalId(),
     display_name: displayName,
     name: displayName,
+    age: numericAge,
     username_slug: existing?.username_slug || displayName.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '_').replace(/^_|_$/g, '').slice(0, 32),
     created_at: existing?.created_at || new Date().toISOString(),
     auth_provider: 'internal_profile',
@@ -51,7 +56,6 @@ export const clearInternalProfile = () => {
   try { globalThis.localStorage?.removeItem(PROFILE_STORAGE_KEY); } catch { /* لا شيء */ }
 };
 
-// واجهات متوافقة مع بقية التطبيق. لا تنشئ هذه الدوال جلسة Firebase.
 export const getFirebaseIdToken = async () => null;
 export const getCloudflareAuthHeaders = async (headers = {}) => {
   const profile = readStoredProfile();
@@ -63,7 +67,6 @@ export const getCloudflareAuthHeaders = async (headers = {}) => {
 };
 export const fetchWithCloudflareAuth = async (input, init = {}) => fetch(input, { ...init, headers: await getCloudflareAuthHeaders(init.headers || {}) });
 
-// أبقينا الاسم القديم للتوافق مع أي شاشة قديمة، لكنه لا يفتح Google.
 export const signInWithGoogle = async () => ({ success: false, error: 'تسجيل الدخول عبر Google متوقف. استخدمي اسم البروفايل.' });
 export const bootstrapFirebaseUser = async () => readStoredProfile();
 export const onAuthStateChanged = (callback) => {

@@ -1,5 +1,5 @@
 import { cloudflarePost } from './services/apiClient';
-import { Routes, Route, useLocation, Link, Navigate } from 'react-router-dom';
+import { Routes, Route, useLocation, useNavigate, Link, Navigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
@@ -36,6 +36,22 @@ function ScrollToTop() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  return null;
+}
+
+function RoutePersistence() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const saved = localStorage.getItem('raqqa_last_route');
+    const current = `${location.pathname}${location.search}${location.hash}`;
+    if (saved && saved !== '/' && saved !== current) navigate(saved, { replace: true });
+    // الاستعادة مرة واحدة عند إنشاء غلاف التطبيق.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    localStorage.setItem('raqqa_last_route', `${location.pathname}${location.search}${location.hash}`);
+  }, [location.pathname, location.search, location.hash]);
   return null;
 }
 
@@ -307,6 +323,7 @@ function App({ user, onUserUpdated }) {
   return (
     <div className={`app-container main-page-theme${isSwingPage ? ' app-container--swing-mode' : ''}${isImmersivePage ? ' app-container--immersive-mode' : ''}`} style={{ '--main-theme-color': activeBackground, '--page-accent-color': activePageTheme.accentColor || appTheme.accentColor, '--page-text-color': activePageTheme.textColor || '#352d31', '--page-font-family': `'${activeFont}', sans-serif`, '--page-background-image': activePageTheme.backgroundImageUrl ? `url("${activePageTheme.backgroundImageUrl}")` : 'none' }}>
       <ScrollToTop />
+      <RoutePersistence />
       <DatePickerEnhancer />
       {!isSwingPage && !isImmersivePage && <TipOverlay />}
       {!isSwingPage && !isImmersivePage && profileEditorOpen && <ProfileEditor user={user} onUpdated={onUserUpdated} onClose={() => setProfileEditorOpen(false)} />}

@@ -21,13 +21,18 @@ export default function AppSwitcher({ onAuthenticated }) {
     initializeNotificationsSyncListener();
     let disposed = false;
     let appStateListener = null;
+    let initialized = false;
 
     const restoreInternalProfile = () => {
       if (disposed) return;
       const profile = getInternalProfile();
-      setUser(profile || null);
-      setLoading(false);
-      if (profile) onAuthenticated?.();
+      setUser((previous) => {
+        if (previous?.id && profile?.id && previous.id === profile.id) return previous;
+        return profile || null;
+      });
+      setLoading((previous) => previous && !profile);
+      if (!initialized && profile) onAuthenticated?.();
+      initialized = true;
     };
 
     restoreInternalProfile();
