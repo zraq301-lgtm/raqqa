@@ -115,6 +115,9 @@ export default function ProfileEditor({ user, onUpdated, onClose }) {
         <a className="profile-privacy-link" href="privacy-policy.html">
           قراءة سياسة الخصوصية
         </a>
+        <a className="profile-privacy-link" href="delete-account.html">
+          طلب حذف الحساب والبيانات
+        </a>
         {facebookPageUrl ? (
           <a className="profile-contact-link" href={facebookPageUrl} target="_blank" rel="noopener noreferrer">تواصل معنا</a>
         ) : (

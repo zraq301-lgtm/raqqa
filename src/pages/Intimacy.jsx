@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart, MessageCircle, Trash2, Save,
   Send, Star, ShieldCheck, Flame,
-  Moon, Flower2, Sparkles, Brain, PlusCircle, X
+  Moon, Flower2, Sparkles, Brain, PlusCircle, X, Flag
 } from 'lucide-react';
 import ChatMediaControls from '../components/ChatMediaControls';
 import { persistAiHealthRecord, persistAiScheduledNotification } from '../services/profileApi';
@@ -17,6 +17,12 @@ const MarriageApp = () => {
   const [userInput, setUserInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [chatImage, setChatImage] = useState(null);
+
+  const reportAiMessage = (text) => {
+    const subject = encodeURIComponent('بلاغ عن محتوى مولد بالذكاء - رِقّة');
+    const body = encodeURIComponent(`أرغب في الإبلاغ عن هذا الرد من مستشارة رِقّة:\n\n${String(text || '').slice(0, 4000)}`);
+    window.location.href = `mailto:zraq301@gmail.com?subject=${subject}&body=${body}`;
+  };
 
   const messagesEndRef = useRef(null);
 
@@ -219,7 +225,10 @@ const MarriageApp = () => {
                 {m.image && <img src={m.image} alt="الصورة المرفقة" style={{ display: 'block', maxWidth: 190, maxHeight: 190, objectFit: 'cover', borderRadius: 12, marginBottom: 8 }} />}
                 {m.text}
                 {m.role === 'ai' && (
-                  <Save size={14} onClick={() => saveToArchive(m.text)} style={{ position: 'absolute', bottom: '-20px', left: '5px', cursor: 'pointer', color: '#800020' }} />
+                  <span style={{ position: 'absolute', bottom: '-24px', left: '5px', display: 'flex', gap: 10, color: '#800020' }}>
+                    <Save size={14} onClick={() => saveToArchive(m.text)} style={{ cursor: 'pointer' }} aria-label="حفظ الرد" />
+                    <Flag size={14} onClick={() => reportAiMessage(m.text)} style={{ cursor: 'pointer' }} aria-label="الإبلاغ عن الرد" />
+                  </span>
                 )}
               </div>
             ))}
