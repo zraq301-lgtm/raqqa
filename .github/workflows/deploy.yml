@@ -102,7 +102,7 @@ jobs:
           mkdir -p pages_deploy/ota ota_artifacts
           cp -a dist_web/. pages_deploy/
           (cd dist_web && zip -qr ../ota_artifacts/raqqa-ota.zip .)
-          CHECKSUM=$(sha256sum ota_artifacts/raqqa-ota.zip | awk '{print $1}')
+          CHECKSUM=$(openssl dgst -sha256 -binary ota_artifacts/raqqa-ota.zip | base64 -w0)
           cat > pages_deploy/ota/raqqa-ota-manifest.json <<EOF
           {
             "bundleId": "ota-${GITHUB_SHA::12}",
