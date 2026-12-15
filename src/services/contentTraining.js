@@ -1,6 +1,6 @@
-import { getFirebaseIdToken } from './authService';
+import { chatWithRaqqaAi, replyText } from './aiClient';
 
-const AI_GATEWAY_BASE = (import.meta.env.VITE_AI_GATEWAY_URL || 'https://ai-chat-gateway.raqqa-api.workers.dev').replace(/\/$/, '');
+const LEGACY_TRANSCRIBE_BASE = (import.meta.env.VITE_AI_GATEWAY_URL || 'https://ai-chat-gateway.raqqa-api.workers.dev').replace(/\/$/, '');
 
 function stripHtml(value = '') {
   if (typeof document === 'undefined') return String(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -43,7 +43,7 @@ function parseCards(reply) {
   throw new Error('لم يصل تنسيق بطاقات التدريب بشكل صحيح. حاولي مرة أخرى.');
 }
 async function transcribeMediaUrl(url, token) {
-  const response = await fetch(`${AI_GATEWAY_BASE}/api/ai/transcribe`, {
+  const response = await fetch(`${LEGACY_TRANSCRIBE_BASE}/api/ai/transcribe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ url }),
@@ -64,35 +64,25 @@ export async function createContentTraining({ pageName, title, contentHtml, ques
     answer: item?.answer || item?.correctAnswer || '',
   })).filter((item) => item.question).slice(0, 12);
 
-  const token = await getFirebaseIdToken();
-  if (!token) throw new Error('سجّلي الدخول أولًا لاستخدام التدريب الذكي.');
-  const transcript = videoUrl ? await transcribeMediaUrl(videoUrl, token) : '';
+  const transcript = '';
   const videoReference = videoUrl ? { title: String(title || '').trim(), url: videoUrl } : null;
   if (!body && !links.length && !existingQuestions.length && !transcript && !videoReference) {
     throw new Error('لا يوجد نص أو أسئلة أو رابط يمكن بناء التدريب عليه في هذا المنشور.');
   }
 
-  const response = await fetch(`${AI_GATEWAY_BASE}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({
-      provider: 'groq',
-      temperature: 0.35,
-      messages: [
-        {
-          role: 'system',
-          content: 'أنتِ مصممة تعلم عربية. أنشئي بالضبط خمسة أسئلة تدريبية متنوعة، قصيرة وواضحة، تستهدف مهارة قابلة للاكتساب من محتوى الفيديو. استخدمي نص المنشور، وتفريغ الفيديو، والأسئلة المرفقة، ومرجع الفيديو (عنوانه ورابطه) فقط. استخرجي من التفريغ خطوات عملية ومهارات قابلة للتطبيق، ولا تختلقي تفاصيل غير موجودة. أعيدي JSON صالحًا فقط بالشكل: {"cards":[{"skill":"اسم المهارة","question":"سؤال تطبيقي","choices":["خيار 1","خيار 2","خيار 3","خيار 4"],"answer":"نص الخيار الصحيح حرفيًا","explanation":"تغذية راجعة موجزة تشرح الإجابة وكيفية اكتساب المهارة"}]}. اجعلي لكل بطاقة أربعة خيارات مختلفة وإجابة صحيحة واحدة، ووزعي الإجابة الصحيحة بين الخيارات. لا تضيفي Markdown أو أي نص خارج JSON.'
-        },
-        {
-          role: 'user',
-          content: JSON.stringify({ page: pageName, title, articleText: body, videoTranscript: transcript, videoReference, questions: existingQuestions, relatedLinks: links }, null, 2).slice(0, 24_000)
-        }
-      ]
-    })
+  const result = await chatWithRaqqaAi({
+    specialty: 'home',
+    context: 'إنشاء بطاقات تدريبية عربية عملية من المحتوى المرسل فقط.',
+    messages: [
+      {
+        role: 'system',
+        content: 'أنتِ مصممة تعلم عربية. أنشئي بالضبط خمسة أسئلة تدريبية متنوعة، قصيرة وواضحة، تستهدف مهارة قابلة للاكتساب من المحتوى. استخدمي نص المنشور والأسئلة المرفقة ومرجع الفيديو فقط. لا تختلقي تفاصيل. أعيدي JSON صالحًا فقط بالشكل: {"cards":[{"skill":"اسم المهارة","question":"سؤال تطبيقي","choices":["خيار 1","خيار 2","خيار 3","خيار 4"],"answer":"نص الخيار الصحيح حرفيًا","explanation":"تغذية راجعة موجزة"}]}. اجعلي لكل بطاقة أربعة خيارات مختلفة وإجابة صحيحة واحدة، بلا Markdown أو شرح.'
+      },
+      { role: 'user', content: JSON.stringify({ page: pageName, title, articleText: body, videoTranscript: transcript, videoReference, questions: existingQuestions, relatedLinks: links }, null, 2).slice(0, 24_000) }
+    ],
+    maxTokens: 1800,
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result?.error || `تعذر إنشاء التدريب (${response.status}).`);
-  const rawReply = result.reply || result.message || result.content || result.choices?.[0]?.message?.content || result;
+  const rawReply = replyText(result) || result;
   const cards = parseCards(rawReply).slice(0, 5).map((card, index) => {
     const choices = (Array.isArray(card.choices) ? card.choices : []).map((choice) => String(choice).trim()).filter(Boolean).slice(0, 4);
     const answer = String(card.answer || card.correctAnswer || '').trim();

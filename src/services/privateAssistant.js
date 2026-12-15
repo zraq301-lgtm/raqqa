@@ -1,9 +1,8 @@
-import { getFirebaseIdToken } from './authService';
+import { chatWithRaqqaAi, replyText } from './aiClient';
 import { isCacheFresh, readPageCache } from './contentCache';
 import { fetchPageData } from './adminService';
 
-// ai-raqqa is the single transport for assistant text and image analysis.
-const AI_GATEWAY_BASE = (import.meta.env.VITE_AI_GATEWAY_URL || 'https://ai-chat-gateway.raqqa-api.workers.dev').replace(/\/$/, '');
+// raqqa-ai هو ناقل الشات الموحد لكل مساعدين التطبيق.
 const CONSENT_KEY = 'raqqa_private_ai_consent_v1';
 const MAX_EVIDENCE = 5;
 const TOPIC_PAGES = {
@@ -114,41 +113,18 @@ function requestConsent() {
   return true;
 }
 
-async function postJson(path, token, payload) {
-  const response = await fetch(`${AI_GATEWAY_BASE}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(payload),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error || `تعذر إكمال الطلب (${response.status}).`);
-  return data;
-}
-
 export async function askPrivateAssistant({ topic, question, image }) {
   const text = String(question || '').trim() || (image ? 'حللي الصورة المرفقة ضمن حدود المعلومات العامة.' : '');
   if (!text) throw new Error('اكتبي سؤالًا قبل الإرسال.');
   if (!Object.prototype.hasOwnProperty.call(TOPIC_PAGES, topic)) throw new Error('قسم المساعد غير معروف.');
-  const token = await getFirebaseIdToken();
-  if (!token) throw new Error('سجّلي الدخول أولًا لاستخدام المساعد الخاص وحماية بياناتك.');
-  if (!requestConsent()) throw new Error('لم يتم إرسال السؤال؛ لم تُمنح الموافقة على المعالجة لدى بوابة ai-raqqa.');
+  if (!requestConsent()) throw new Error('لم يتم إرسال السؤال؛ لم تُمنح الموافقة على المعالجة لدى بوابة رِقّة AI.');
 
   const evidence = await searchLocalKnowledge(topic, text);
   let medicalResults = [];
   if (MEDICAL_SEARCH_TOPICS.has(topic)) {
-    try {
-      const search = await postJson('/api/medical/search', token, { query: text.slice(0, 240), topic, limit: 8 });
-      medicalResults = Array.isArray(search.results) ? search.results : [];
-    } catch { /* the assistant can still answer from local evidence when search is unavailable */ }
+    // raqqa-ai لا يوفر بحثًا طبيًا خارجيًا؛ نستخدم المعرفة المحلية المتاحة.
   }
-  let imageDescription = '';
-  if (image) {
-    const vision = await postJson('/api/ai/vision', token, {
-      image,
-      prompt: `${TOPIC_INSTRUCTIONS[topic]} حللي الصورة ضمن المعلومات العامة فقط، واذكري حدود عدم القدرة على التشخيص.`,
-    });
-    imageDescription = String(vision.response || '').slice(0, 2_000);
-  }
+  const imageDescription = image ? 'الصورة مرفقة بالسؤال؛ قدّمي إجابة عامة وآمنة ولا تعتمدي عليها للتشخيص.' : '';
   const evidenceText = evidence.length
     ? `\n\nمقتطفات محلية قد تساعد، لا تعتبرها بديلًا عن المختص:\n${evidence.map((item) => `- ${item.title} (${item.pageName}): ${item.text}`).join('\n')}`
     : '';
@@ -156,13 +132,14 @@ export async function askPrivateAssistant({ topic, question, image }) {
     ? `\n\nنتائج بحث حديثة من مصادر طبية رسمية، استخدميها للتثقيف فقط واذكري روابطها عند الاستناد إليها:\n${medicalResults.map((item) => `- ${item.source}: ${item.title}\n  ${item.snippet}\n  ${item.url}`).join('\n')}`
     : '';
   const imageText = imageDescription ? `\n\nوصف الصورة الآلي: ${imageDescription}` : '';
-  const result = await postJson('/api/chat', token, {
-    provider: 'raqa',
+  const result = await chatWithRaqqaAi({
+    specialty: topic === 'emotions' ? 'feelings' : topic === 'relationships' ? 'intimacy' : topic === 'fiqh' ? 'radiance' : 'health',
+    context: `${TOPIC_INSTRUCTIONS[topic]}${evidenceText}${medicalText}`,
     messages: [
-      { role: 'system', content: `${TOPIC_INSTRUCTIONS[topic]} أجيبي بالعربية وبصيغة مخاطبة مؤنثة. لا تذكري أنك نظام أو بوابة. إذا كانت المعلومة غير مؤكدة فقولي ذلك بوضوح.${evidenceText}${medicalText}` },
+      { role: 'system', content: 'أجيبي بالعربية وبصيغة مخاطبة مؤنثة. لا تذكري أنك نظام أو بوابة. إذا كانت المعلومة غير مؤكدة فقولي ذلك بوضوح.' },
       { role: 'user', content: text.slice(0, 12_000) + imageText },
     ],
-    temperature: 0.4,
+    maxTokens: 900,
   });
   const citations = Array.isArray(result.citations) ? result.citations : [];
   const localSourceText = citations.length
@@ -174,33 +151,24 @@ export async function askPrivateAssistant({ topic, question, image }) {
   const sourceText = localSourceText || medicalSourceText
     ? `\n\n${[localSourceText, medicalSourceText].filter(Boolean).join('\n')}`
     : '\n\nلم يعثر البحث على مادة منشورة مرتبطة مباشرة بالسؤال.';
-  const reply = `${String(result.reply || result.message || result.content || 'تعذر إنشاء الرد الآن.').trim()}${sourceText}`;
+  const reply = `${replyText(result) || 'تعذر إنشاء الرد الآن.'}${sourceText}`;
   return { data: { reply, message: reply, citations, imageDescription } };
 }
 
 export async function askRelationshipAssistant({ question, image }) {
   const text = String(question || '').trim() || (image ? 'قدمي إرشادًا عامًا وآمنًا حول الصورة المرفقة.' : '');
   if (!text) throw new Error('اكتبي سؤالًا قبل الإرسال.');
-  const token = await getFirebaseIdToken();
-  if (!token) throw new Error('سجّلي الدخول أولًا لاستخدام المساعد الخاص وحماية بياناتك.');
-  if (!requestConsent()) throw new Error('لم يتم إرسال السؤال؛ لم تُمنح الموافقة على المعالجة لدى بوابة ai-raqqa.');
+  if (!requestConsent()) throw new Error('لم يتم إرسال السؤال؛ لم تُمنح الموافقة على المعالجة لدى بوابة رِقّة AI.');
 
-  let imageText = '';
-  if (image) {
-    const vision = await postJson('/api/ai/vision', token, {
-      image,
-      prompt: 'حللي الصورة ضمن معلومات عامة وآمنة مرتبطة بالصحة والعلاقات الزوجية، ولا تقدمي تشخيصًا أو حكمًا قاطعًا.',
-    });
-    imageText = `\nوصف الصورة المرفقة ضمن حدود المعلومات العامة: ${String(vision.response || '').slice(0, 2_000)}`;
-  }
+  const imageText = image ? '\nالصورة مرفقة بالسؤال؛ التزمي بالمعلومات العامة والآمنة ولا تقدمي تشخيصًا أو حكمًا قاطعًا.' : '';
 
-  const result = await postJson('/api/chat', token, {
-    provider: 'raqa',
+  const result = await chatWithRaqqaAi({
+    specialty: 'intimacy',
     messages: [
       { role: 'system', content: 'أنتِ رِقّة، مستشارة تثقيفية للعلاقات الزوجية. أجيبي بالعربية وبصيغة مخاطبة مؤنثة، وركزي على الحوار والرضا والرحمة والسلامة والخصوصية والضوابط الشرعية. لا تذكري أنك نظام أو بوابة، ولا تجيبي خارج سياق العلاقات الزوجية. قدّمي جوابًا واضحًا ومباشرًا حتى لو كانت البيانات عبارة عن اختيارات مختصرة.' },
       { role: 'user', content: text.slice(0, 12_000) + imageText },
     ],
-    temperature: 0.4,
+    maxTokens: 900,
   });
   const reply = String(result.reply || result.message || result.content || '').trim();
   if (!reply) throw new Error('لم تُرجع خدمة العلاقات الزوجية ردًا.');

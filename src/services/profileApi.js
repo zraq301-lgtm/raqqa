@@ -1,5 +1,6 @@
 import { apiUrl } from '../config/apiConfig';
 import { getInternalProfile, getCloudflareAuthHeaders, updateInternalProfile } from './authService';
+import { chatWithRaqqaAi } from './aiClient';
 
 export const cloudflareRequest = async (path, options = {}) => {
   const headers = new Headers(await getCloudflareAuthHeaders(options.headers || {}));
@@ -51,7 +52,12 @@ export const uploadAvatar = async (file) => {
   return cloudflareRequest('api/profile/avatar', { method: 'POST', body: form });
 };
 
-export const fetchAi = (payload) => postApi('api/ai', payload);
+export const fetchAi = (payload = {}) => chatWithRaqqaAi({
+  specialty: payload.specialty || payload.topic || 'health',
+  messages: payload.messages || [{ role: 'user', content: String(payload.prompt || payload.text || payload.input || '') }],
+  context: payload.context,
+  maxTokens: payload.maxTokens,
+});
 
 // Strict APIs: callers that require a signed-in user's cloud data should keep errors.
 export const saveHealthRecord = (category, data, options = {}) => postApi('api/health/records', {
