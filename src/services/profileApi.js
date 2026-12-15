@@ -1,11 +1,9 @@
 import { apiUrl } from '../config/apiConfig';
-import { getFirebaseIdToken } from './authService';
+import { getInternalProfile, getCloudflareAuthHeaders, updateInternalProfile } from './authService';
 
 export const cloudflareRequest = async (path, options = {}) => {
-  const token = await getFirebaseIdToken();
-  const headers = new Headers(options.headers || {});
+  const headers = new Headers(await getCloudflareAuthHeaders(options.headers || {}));
   if (!headers.has('Content-Type') && options.body !== undefined && !(typeof FormData !== 'undefined' && options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  if (token) headers.set('Authorization', `Bearer ${token}`);
   const response = await fetch(apiUrl(path), { ...options, headers });
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
@@ -28,12 +26,24 @@ export const postApi = (path, data, options = {}) => cloudflareRequest(path, {
 });
 
 export const bootstrapProfile = (payload) => postApi('api/auth/bootstrap', payload);
-export const getProfile = () => cloudflareRequest('api/profile');
-export const updateProfile = (payload) => cloudflareRequest('api/profile', {
-  method: 'PATCH',
-  body: JSON.stringify(payload),
-  headers: { 'Content-Type': 'application/json' },
-});
+export const getProfile = async () => {
+  try { return await cloudflareRequest('api/profile'); }
+  catch (error) { console.warn('تعذر قراءة البروفايل من الخادم، استخدام النسخة المحلية:', error?.message || error); return { profile: getInternalProfile() }; }
+};
+export const updateProfile = async (payload) => {
+  try {
+    const result = await cloudflareRequest('api/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (result?.profile) updateInternalProfile(result.profile);
+    return result;
+  } catch (error) {
+    console.warn('تعذر تحديث البروفايل على الخادم، حفظ النسخة المحلية:', error?.message || error);
+    return { profile: updateInternalProfile(payload) };
+  }
+};
 
 export const uploadAvatar = async (file) => {
   const form = new FormData();
@@ -67,7 +77,7 @@ const reportOptionalPersistence = (operation, error) => {
 };
 
 export const persistAiHealthRecord = async (category, data, options = {}) => {
-  if (!(await getFirebaseIdToken())) return null;
+  if (!getInternalProfile()) return null;
   try {
     return await saveHealthRecord(category, data, options);
   } catch (error) {
@@ -76,7 +86,7 @@ export const persistAiHealthRecord = async (category, data, options = {}) => {
 };
 
 export const persistAiScheduledNotification = async (payload) => {
-  if (!(await getFirebaseIdToken())) return null;
+  if (!getInternalProfile()) return null;
   try {
     return await saveScheduledNotification(payload);
   } catch (error) {

@@ -1,71 +1,82 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut as firebaseSignOut } from 'firebase/auth';
-import { Capacitor } from '@capacitor/core';
-import { auth } from '../firebase-config';
-import { bootstrapProfile } from './profileApi';
+const PROFILE_STORAGE_KEY = 'raqqa_internal_profile';
 
-export const getFirebaseIdToken = async (forceRefresh = false) => {
-  if (auth.currentUser) return auth.currentUser.getIdToken(forceRefresh);
-  return new Promise((resolve) => {
-    let settled = false;
-    let unsubscribe = () => {};
-    const finish = (user) => {
-      if (settled) return;
-      settled = true;
-      unsubscribe();
-      clearTimeout(timeout);
-      Promise.resolve(user ? user.getIdToken(forceRefresh) : null).then(resolve).catch(() => resolve(null));
-    };
-    const timeout = setTimeout(() => finish(auth.currentUser), 8000);
-    unsubscribe = onAuthStateChanged(auth, finish);
-  });
-};
-export const getCloudflareAuthHeaders = async (headers = {}) => { const token = await getFirebaseIdToken(); return { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }; };
-export const fetchWithCloudflareAuth = async (input, init = {}) => fetch(input, { ...init, headers: await getCloudflareAuthHeaders(init.headers || {}) });
-
-export const bootstrapFirebaseUser = async (user) => {
-  const firebaseToken = await user.getIdToken();
-  const profile = await bootstrapProfile({ firebaseToken, displayName: user.displayName || '', photoURL: user.photoURL || '', email: user.email || '' });
-  return { ...profile, firebaseUser: user, display_name: profile?.display_name || user.displayName || '' };
-};
-
-export const signInWithGoogle = async () => {
+const readStoredProfile = () => {
   try {
-    if (Capacitor.isNativePlatform()) {
-      const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-      await GoogleAuth.initialize({ scopes: ['profile', 'email', 'openid'] });
-      const nativeResult = await GoogleAuth.signIn();
-      const idToken = nativeResult?.authentication?.idToken;
-      if (!idToken) return { success: false, error: 'لم يتم استلام رمز Google من التطبيق.' };
-      const credential = GoogleAuthProvider.credential(idToken);
-      const result = await signInWithCredential(auth, credential);
-      return { success: true, user: result.user, profile: await bootstrapFirebaseUser(result.user) };
-    }
-
-    const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
-    const result = await signInWithPopup(auth, provider);
-    return { success: true, user: result.user, profile: await bootstrapFirebaseUser(result.user) };
+    const raw = globalThis.localStorage?.getItem(PROFILE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch (error) {
-    if (Capacitor.isNativePlatform()) return { success: false, error: error?.message || 'تعذر تسجيل الدخول من داخل التطبيق.' };
-    if (error?.code === 'auth/popup-blocked') return { success: false, error: 'يرجى السماح بنافذة Google المنبثقة ثم المحاولة مرة أخرى.' };
-    return { success: false, error: error?.message || 'تعذر تسجيل الدخول بواسطة Google.' };
+    console.warn('تعذر قراءة بروفايل رِقّة الداخلي:', error?.message || error);
+    return null;
   }
 };
+
+const writeStoredProfile = (profile) => {
+  globalThis.localStorage?.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  return profile;
+};
+
+const createInternalId = () => {
+  try {
+    if (globalThis.crypto?.randomUUID) return `profile_${globalThis.crypto.randomUUID()}`;
+  } catch { /* استخدم البديل أدناه */ }
+  return `profile_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+};
+
+export const getInternalProfile = () => readStoredProfile();
+
+export const signInWithProfile = (name) => {
+  const displayName = String(name || '').trim();
+  if (!displayName) return { success: false, error: 'اكتبي اسم البروفايل أولًا.' };
+
+  const existing = readStoredProfile();
+  const profile = {
+    ...(existing || {}),
+    id: existing?.id || createInternalId(),
+    display_name: displayName,
+    name: displayName,
+    username_slug: existing?.username_slug || displayName.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '_').replace(/^_|_$/g, '').slice(0, 32),
+    created_at: existing?.created_at || new Date().toISOString(),
+    auth_provider: 'internal_profile',
+  };
+  return { success: true, profile: writeStoredProfile(profile) };
+};
+
+export const updateInternalProfile = (changes = {}) => {
+  const current = readStoredProfile();
+  if (!current) return null;
+  return writeStoredProfile({ ...current, ...changes });
+};
+
+export const clearInternalProfile = () => {
+  try { globalThis.localStorage?.removeItem(PROFILE_STORAGE_KEY); } catch { /* لا شيء */ }
+};
+
+// واجهات متوافقة مع بقية التطبيق. لا تنشئ هذه الدوال جلسة Firebase.
+export const getFirebaseIdToken = async () => null;
+export const getCloudflareAuthHeaders = async (headers = {}) => {
+  const profile = readStoredProfile();
+  return {
+    ...headers,
+    ...(profile?.id ? { 'X-Internal-Profile-Id': profile.id } : {}),
+    ...(profile?.display_name ? { 'X-Internal-Profile-Name': encodeURIComponent(profile.display_name) } : {}),
+  };
+};
+export const fetchWithCloudflareAuth = async (input, init = {}) => fetch(input, { ...init, headers: await getCloudflareAuthHeaders(init.headers || {}) });
+
+// أبقينا الاسم القديم للتوافق مع أي شاشة قديمة، لكنه لا يفتح Google.
+export const signInWithGoogle = async () => ({ success: false, error: 'تسجيل الدخول عبر Google متوقف. استخدمي اسم البروفايل.' });
+export const bootstrapFirebaseUser = async () => readStoredProfile();
+export const onAuthStateChanged = (callback) => {
+  callback(readStoredProfile());
+  return () => {};
+};
+
 export const signOut = async () => {
-  const nativeSignOut = (async () => {
-    if (!Capacitor.isNativePlatform()) return;
-    try {
-      const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-      await GoogleAuth.initialize({ scopes: ['profile', 'email', 'openid'] });
-      await GoogleAuth.signOut();
-    } catch (error) { console.warn('Native Google sign-out skipped:', error?.message); }
-  })();
-  const firebaseResult = await Promise.allSettled([firebaseSignOut(auth), nativeSignOut]);
+  clearInternalProfile();
   try {
     const storage = globalThis.localStorage;
-    ['raqqa_local_reminders', 'menstrual_data', 'last_prediction', 'menstrual_records', 'menstrual_reminder_time', 'chat_history', 'lady_lactation', 'lactation_history', 'lady_doctor', 'saved_reports', 'lady_fitness', 'roqa_alarms', 'roqa_chat_history', 'preg_ai_v3', 'saved_preg_month'].forEach((key) => {
-      try { storage?.removeItem(key); } catch (error) { console.warn(`Local data cleanup skipped for ${key}:`, error?.message); }
-    });
-  } catch (error) { console.warn('Local data cleanup skipped:', error?.message); }
-  if (firebaseResult[0].status === 'rejected') throw firebaseResult[0].reason;
+    ['raqqa_local_reminders', 'menstrual_data', 'last_prediction', 'menstrual_records', 'menstrual_reminder_time', 'chat_history', 'lady_lactation', 'lactation_history', 'lady_doctor', 'saved_reports', 'lady_fitness', 'roqa_alarms', 'roqa_chat_history', 'preg_ai_v3', 'saved_preg_month'].forEach((key) => storage?.removeItem(key));
+  } catch (error) { console.warn('Local data cleanup skipped:', error?.message || error); }
 };
-export { onAuthStateChanged };
+
+export { PROFILE_STORAGE_KEY };

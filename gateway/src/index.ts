@@ -225,7 +225,7 @@ app.use('*', async (c, next) => {
   if (allowed && origin && (allowed === '*' || allowed.split(',').map((v) => v.trim()).includes(origin))) {
     c.header('Access-Control-Allow-Origin', allowed === '*' ? '*' : origin); c.header('Vary', 'Origin');
   }
-  c.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS'); c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  c.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS'); c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Internal-Profile-Id, X-Internal-Profile-Name');
   c.header('Access-Control-Max-Age', '86400'); await next();
 });
 app.use('/api/*', async (c, next) => {
