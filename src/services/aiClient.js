@@ -1,9 +1,8 @@
-import { getCloudflareAuthHeaders, getInternalProfile } from './authService';
+import { getCloudflareAuthHeaders } from './authService';
 
 export const AI_SERVICE_BASE = (import.meta.env.VITE_RAQQA_AI_URL || 'https://raqqa-ai.raqqa-api.workers.dev').replace(/\/$/, '');
 
 async function request(path, payload) {
-  if (!getInternalProfile()) throw new Error('سجّلي الدخول بالبروفايل أولًا لاستخدام المساعد.');
   const headers = await getCloudflareAuthHeaders({ 'Content-Type': 'application/json' });
   const response = await fetch(`${AI_SERVICE_BASE}${path}`, {
     method: 'POST',
