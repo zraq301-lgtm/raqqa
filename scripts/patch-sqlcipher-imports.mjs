@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve('node_modules/@capacitor-community/sqlite/android/src/main/java');
+const gradleFile = path.resolve('node_modules/@capacitor-community/sqlite/android/build.gradle');
 const replacements = [
   ['net.sqlcipher.database.', 'net.zetetic.database.sqlcipher.'],
   ['net.sqlcipher.', 'net.zetetic.database.'],
@@ -30,8 +31,19 @@ try {
       changed += 1;
     }
   }
-  if (!changed) throw new Error('لم توجد imports قديمة لـ SQLCipher لتحديثها.');
+  if (!changed) console.log('[sqlcipher] Java imports already use the modern package');
+
+  const originalGradle = await fs.readFile(gradleFile, 'utf8');
+  const legacyDependency = "implementation 'net.zetetic:android-database-sqlcipher:4.5.3'";
+  const modernDependency = "implementation 'net.zetetic:sqlcipher-android:4.10.0'";
+  if (!originalGradle.includes(legacyDependency) && !originalGradle.includes(modernDependency)) {
+    throw new Error('لم توجد dependency SQLCipher المتوقعة داخل إضافة SQLite.');
+  }
+  const updatedGradle = originalGradle.replace(legacyDependency, modernDependency);
+  if (updatedGradle !== originalGradle) await fs.writeFile(gradleFile, updatedGradle);
+
   console.log(`[sqlcipher] updated imports in ${changed} Java files`);
+  console.log(`[sqlcipher] ${updatedGradle !== originalGradle ? 'replaced' : 'verified'} SQLite module dependency`);
 } catch (error) {
   console.error(`[sqlcipher] ${error.message}`);
   process.exit(1);

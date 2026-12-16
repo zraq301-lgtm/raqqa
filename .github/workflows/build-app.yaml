@@ -51,7 +51,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install Android 16 SDK packages
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -183,6 +183,22 @@ jobs:
             echo '::error::The generated AAB does not request PAGE_ALIGNMENT_16K.'
             exit 1
           }
+
+          LLVM_READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test -x "$LLVM_READELF"
+          for ABI in arm64-v8a x86_64; do
+            LIB="$RUNNER_TEMP/libsqlcipher-${ABI}.so"
+            unzip -p "$AAB" "base/lib/${ABI}/libsqlcipher.so" > "$LIB"
+            test -s "$LIB"
+            echo "--- libsqlcipher.so ${ABI} program headers ---"
+            "$LLVM_READELF" -lW "$LIB"
+            if "$LLVM_READELF" -lW "$LIB" | awk '/LOAD/ { if ($NF != "0x4000") bad=1 } END { exit bad }'; then
+              :
+            else
+              echo "::error::libsqlcipher.so for ${ABI} has a LOAD segment not aligned to 16 KB."
+              exit 1
+            fi
+          done
 
       - name: Restore Android signing key
         if: env.HAS_ANDROID_SIGNING == 'true'
