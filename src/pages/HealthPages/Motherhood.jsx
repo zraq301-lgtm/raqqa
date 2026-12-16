@@ -80,7 +80,25 @@ const Motherhood = () => {
     const currentList = lists[selectedIdx];
     const selectedOnes = currentList.items.filter(item => checkedItems[`${selectedIdx}-${item}`]);
 
-    if (!customPrompt) await saveDataToDB(selectedOnes);
+    if (!customPrompt && !selectedOnes.length) {
+      setMessages(prev => [...prev, {
+        id: Date.now(),
+        text: 'اختاري عادة أو أكثر أولًا، ثم اضغطي على زر التحليل التربوي.',
+        sender: 'ai',
+        timestamp: new Date().toLocaleTimeString(),
+      }]);
+      setIsLoading(false);
+      return;
+    }
+
+    // حفظ السجل اختياري؛ لا نمنع تحليل الاختيارات إذا كان الحساب أو الخادم غير متاح.
+    if (!customPrompt) {
+      try {
+        await saveDataToDB(selectedOnes);
+      } catch (error) {
+        console.warn('[Raqqa] تعذر حفظ مدخلات الأمومة؛ سيستمر التحليل محليًا:', error?.message || error);
+      }
+    }
     const systemExpertise = "أنت طبيب استشاري تربوي متخصص في علم نفس الأطفال. ردك يجب أن يكون مهنياً، توعوياً، ويستند إلى أفضل الممارسات التربوية الحديثة لتوجيه الأم نحو الصواب.";
     const promptMessage = customPrompt
       ? `${systemExpertise} سؤال الأم: ${customPrompt}${imageData ? ' (أرفقت صورة؛ راعيها في الإجابة عند إمكان ذلك.)' : ''}`
