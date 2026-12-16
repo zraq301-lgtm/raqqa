@@ -9,7 +9,7 @@ const TRAININGS_URL = `${API_BASE}/api/trainings`;
 export const fetchTrainings = async (section) => {
   const cleanSection = String(section || '').replace(/['"]/g, '').trim();
   if (!cleanSection) return [];
-  const cacheKey = `training:${cleanSection}`;
+  const cacheKey = `training:v2:${cleanSection}`;
   const cached = await readPageCache(cacheKey);
   if (isCacheFresh(cached)) return cached.items;
   try {

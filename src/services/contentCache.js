@@ -3,8 +3,8 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { hydrateOfflineMedia } from './offlineMediaCache';
 
-const CACHE_VERSION = 'v3';
-const RECENT_CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
+const RECENT_CACHE_VERSION = 'v4';
 export const CONTENT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 const keyFor = (kind, value = '') => `raqqa_${CACHE_VERSION}_content_${kind}_${encodeURIComponent(value)}`;

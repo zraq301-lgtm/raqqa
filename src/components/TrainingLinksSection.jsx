@@ -12,6 +12,8 @@ const TONES = {
 
 export default function TrainingLinksSection({ section }) {
   const [items, setItems] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const [openId, setOpenId] = useState(null);
   const [reflection, setReflection] = useState({});
   const [insights, setInsights] = useState({});
@@ -20,9 +22,15 @@ export default function TrainingLinksSection({ section }) {
 
   useEffect(() => {
     let mounted = true;
-    fetchTrainings(section).then((result) => mounted && setItems(result)).catch((error) => console.warn('[TrainingLinks] تعذر تحميل التدريبات:', error?.message || error));
+    setLoadError('');
+    fetchTrainings(section)
+      .then((result) => mounted && setItems(Array.isArray(result) ? result : []))
+      .catch((error) => {
+        console.warn('[TrainingLinks] تعذر تحميل التدريبات:', error?.message || error);
+        if (mounted) setLoadError('تعذر تحميل روابط التدريب الآن.');
+      });
     return () => { mounted = false; };
-  }, [section]);
+  }, [section, retryKey]);
 
   const finishTraining = async (training) => {
     if (loadingId) return;
@@ -46,7 +54,12 @@ export default function TrainingLinksSection({ section }) {
     }
   };
 
-  if (!items.length) return null;
+  if (!items.length && !loadError) return null;
+  if (!items.length && loadError) return <section className="training-links-section" dir="rtl" aria-label={`المساحة التدريبية في ${section}`}>
+    <div className="training-links-heading"><div className="training-links-icon"><GraduationCap size={23} /></div><div><span>مساحة تدريبية</span><h2>روابط التدريب</h2></div></div>
+    <p className="training-links-error" role="alert">{loadError}</p>
+    <button type="button" className="training-finish-button" onClick={() => setRetryKey((value) => value + 1)}>إعادة المحاولة</button>
+  </section>;
   return <section className="training-links-section" dir="rtl" aria-label={`المساحة التدريبية في ${section}`}>
     <div className="training-links-heading"><div className="training-links-icon"><GraduationCap size={23} /></div><div><span>مساحة تدريبية</span><h2>تعلّمي بخطوات عملية</h2></div></div>
     <div className="training-links-list">
