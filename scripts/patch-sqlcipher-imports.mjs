@@ -4,6 +4,10 @@ import path from 'node:path';
 const root = path.resolve('node_modules/@capacitor-community/sqlite/android/src/main/java');
 const gradleFile = path.resolve('node_modules/@capacitor-community/sqlite/android/build.gradle');
 const replacements = [
+  ['net.sqlcipher.database.SQLiteException', 'android.database.SQLException'],
+  ['net.sqlcipher.Cursor', 'android.database.Cursor'],
+  ['net.zetetic.database.sqlcipher.SQLiteException', 'android.database.SQLException'],
+  ['net.zetetic.database.Cursor', 'android.database.Cursor'],
   ['net.sqlcipher.database.', 'net.zetetic.database.sqlcipher.'],
   ['net.sqlcipher.', 'net.zetetic.database.'],
 ];
