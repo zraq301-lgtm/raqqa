@@ -30,7 +30,7 @@ export const fetchTrainings = async (section) => {
 
 export const fetchRecentContentFeed = async () => {
   const cached = await readRecentCache();
-  if (isCacheFresh(cached)) return cached.items;
+  if (cached?.items?.length && isCacheFresh(cached)) return cached.items;
   try {
     const response = await CapacitorHttp.get({
       url: `${FETCH_URL}/feed`,
@@ -39,11 +39,11 @@ export const fetchRecentContentFeed = async () => {
     if (response.status >= 400) throw new Error(`content_feed_http_${response.status}`);
     const result = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
     const items = Array.isArray(result?.items) ? result.items : [];
-    await writeRecentCache(items);
+    if (items.length) await writeRecentCache(items);
     void cacheOfflineMedia('recent-feed', items).catch((error) => console.warn('[OfflineMediaCache] تعذر تجهيز الخلاصة دون إنترنت:', error?.message || error));
     return hydrateOfflineMedia(items);
   } catch (error) {
-    if (cached) return cached.items;
+    if (cached?.items?.length) return cached.items;
     throw error;
   }
 };
@@ -89,7 +89,7 @@ export const fetchPageData = async (pageName, options = {}) => {
     hasMore: typeof cached.hasMore === 'boolean' ? cached.hasMore : cached.items.length >= limit,
     nextOffset: Number.isSafeInteger(cached.nextOffset) ? cached.nextOffset : offset + cached.items.length,
   });
-  if (isCacheFresh(cached)) return paginated ? cachedPage() : cached.items;
+  if (cached?.items?.length && isCacheFresh(cached)) return paginated ? cachedPage() : cached.items;
 
   try {
     const response = await CapacitorHttp.get(requestOptions);
@@ -105,13 +105,13 @@ export const fetchPageData = async (pageName, options = {}) => {
       const items = Array.isArray(page.items) ? page.items : [];
       const hasMore = typeof page.hasMore === 'boolean' ? page.hasMore : items.length >= limit;
       const nextOffset = Number.isSafeInteger(page.nextOffset) ? page.nextOffset : offset + items.length;
-      await writePageCache(cacheKey, items, { hasMore, nextOffset, limit, offset, category });
+      if (items.length) await writePageCache(cacheKey, items, { hasMore, nextOffset, limit, offset, category });
       void cacheOfflineMedia(cleanPageName, items).catch((error) => console.warn(`[OfflineMediaCache] تعذر تجهيز ${cleanPageName} دون إنترنت:`, error?.message || error));
       return { ...page, hasMore, nextOffset, items: await hydrateOfflineMedia(items) };
     }
 
     const items = Array.isArray(result) ? result : result && typeof result === 'object' ? [result] : [];
-    await writePageCache(cacheKey, items);
+    if (items.length) await writePageCache(cacheKey, items);
     void cacheOfflineMedia(cleanPageName, items).catch((error) => console.warn(`[OfflineMediaCache] تعذر تجهيز ${cleanPageName} دون إنترنت:`, error?.message || error));
     console.log(`[Data Service] تم جلب بيانات [${cleanPageName}] بنجاح:`, result);
     if (Array.isArray(result)) return hydrateOfflineMedia(result);
@@ -119,7 +119,7 @@ export const fetchPageData = async (pageName, options = {}) => {
     return result;
   } catch (error) {
     console.error(`[Data Service] خطأ في جلب صفحة [${cleanPageName}]:`, error);
-    if (cached) {
+    if (cached?.items?.length) {
       console.warn(`[Data Service] استخدام النسخة المحفوظة محليًا لصفحة [${cleanPageName}].`);
       return paginated ? cachedPage() : cached.items;
     }

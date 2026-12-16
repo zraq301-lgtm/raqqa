@@ -3,8 +3,8 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { hydrateOfflineMedia } from './offlineMediaCache';
 
-const CACHE_VERSION = 'v4';
-const RECENT_CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
+const RECENT_CACHE_VERSION = 'v5';
 export const CONTENT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 const keyFor = (kind, value = '') => `raqqa_${CACHE_VERSION}_content_${kind}_${encodeURIComponent(value)}`;
@@ -77,14 +77,14 @@ const writePersistentEntry = async (kind, value, entry, version = '') => {
 };
 
 export const readPageCache = async (pageName) => {
-  const entry = await readPersistentEntry('page', pageName) || await readEntry(keyFor('page', pageName));
+  const entry = await readPersistentEntry('page', pageName, CACHE_VERSION) || await readEntry(keyFor('page', pageName));
   if (!entry || !Array.isArray(entry.items)) return null;
   return { ...entry, items: await hydrateOfflineMedia(entry.items), savedAt: Number(entry.savedAt) || 0 };
 };
 
 export const writePageCache = async (pageName, items, metadata = {}) => {
   const entry = { ...metadata, items: Array.isArray(items) ? items : [], savedAt: Date.now() };
-  if (await writePersistentEntry('page', pageName, entry)) return;
+  if (await writePersistentEntry('page', pageName, entry, CACHE_VERSION)) return;
   await writeEntry(keyFor('page', pageName), entry);
 };
 
