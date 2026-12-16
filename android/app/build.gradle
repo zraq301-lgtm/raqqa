@@ -36,6 +36,13 @@ android {
         }
     }
 
+    // Keep JNI libraries uncompressed so AGP can request PAGE_ALIGNMENT_16K.
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+
     // Capacitor 6 compiles Java sources for 17; keep Kotlin aligned with it.
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_17.toString()

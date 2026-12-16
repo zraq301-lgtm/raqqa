@@ -165,6 +165,22 @@ jobs:
             ./gradlew clean assembleRelease bundleRelease --no-daemon
           fi
 
+      - name: Verify 16 KB App Bundle alignment
+        env:
+          BUNDLETOOL_VERSION: '1.18.1'
+        run: |
+          set -euo pipefail
+          AAB=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -n 1)
+          test -s "$AAB"
+          curl --fail --silent --show-error --location \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+            --output "$RUNNER_TEMP/bundletool.jar"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump config --bundle="$AAB" | tee "$RUNNER_TEMP/bundle-config.txt"
+          grep -q 'PAGE_ALIGNMENT_16K' "$RUNNER_TEMP/bundle-config.txt" || {
+            echo '::error::The generated AAB does not request PAGE_ALIGNMENT_16K.'
+            exit 1
+          }
+
       - name: Restore Android signing key
         if: env.HAS_ANDROID_SIGNING == 'true'
         env:
@@ -182,8 +198,8 @@ jobs:
           APK_SIGNED=android/app/build/outputs/apk/release/raqqa-release-signed.apk
           AAB=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -n 1)
           jarsigner -keystore raqqa-release.jks -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" "$AAB" "$KEY_ALIAS"
-          APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/34.0.0/apksigner"
-          ZIPALIGN="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/34.0.0/zipalign"
+          APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/36.0.0/apksigner"
+          ZIPALIGN="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/36.0.0/zipalign"
           if [ ! -x "$APKSIGNER" ]; then
             APKSIGNER=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           fi
@@ -193,9 +209,12 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$ZIPALIGN"
           APK_ALIGNED="${APK_UNSIGNED%.apk}-aligned.apk"
-          "$ZIPALIGN" -f -p 4 "$APK_UNSIGNED" "$APK_ALIGNED"
+          # Google Play 16 KB page-size compatibility requires shared libraries
+          # to be zip-aligned on a 16 KB boundary.
+          "$ZIPALIGN" -f -P 16 4 "$APK_UNSIGNED" "$APK_ALIGNED"
           "$APKSIGNER" sign --ks raqqa-release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$APK_SIGNED" "$APK_ALIGNED"
           "$APKSIGNER" verify --verbose "$APK_SIGNED"
+          "$ZIPALIGN" -c -P 16 -v 4 "$APK_SIGNED"
           rm -f "$APK_UNSIGNED" "$APK_ALIGNED"
 
       - name: Upload build artifacts
