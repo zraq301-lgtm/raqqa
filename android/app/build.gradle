@@ -56,8 +56,16 @@ repositories {
     }
 }
 
+// @capacitor-community/sqlite 6.x still declares the deprecated
+// android-database-sqlcipher 4.5.3, whose native libraries are not 16 KB
+// page-size compatible. Replace it with the supported sqlcipher-android AAR.
+configurations.configureEach {
+    exclude group: 'net.zetetic', module: 'android-database-sqlcipher'
+}
+
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation 'net.zetetic:sqlcipher-android:4.10.0@aar'
     if (System.getenv('VITE_ADMOB_ENABLED') == 'true') {
         // Google Mobile Ads SDK + Unity Ads mediation adapter, only in opt-in builds.
         implementation 'com.google.android.gms:play-services-ads:25.5.0'
