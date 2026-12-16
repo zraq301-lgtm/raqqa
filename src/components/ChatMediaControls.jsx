@@ -51,6 +51,7 @@ export default function ChatMediaControls({
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [pendingDisclosure, setPendingDisclosure] = useState(null);
 
   useEffect(() => () => recognitionRef.current?.abort?.(), []);
 
@@ -83,6 +84,23 @@ export default function ChatMediaControls({
     } finally {
       setBusy(false);
     }
+  };
+
+  const openMediaDisclosure = (kind, action) => {
+    const storageKey = `raqqa_media_disclosure_${kind}_v1`;
+    if (window.localStorage?.getItem(storageKey) === 'accepted') {
+      action();
+      return;
+    }
+    setPendingDisclosure({ kind, action, storageKey });
+  };
+
+  const acceptMediaDisclosure = () => {
+    if (!pendingDisclosure) return;
+    window.localStorage?.setItem(pendingDisclosure.storageKey, 'accepted');
+    const action = pendingDisclosure.action;
+    setPendingDisclosure(null);
+    action();
   };
 
   const startOrStopDictation = () => {
@@ -139,13 +157,23 @@ export default function ChatMediaControls({
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      {pendingDisclosure && <div role="dialog" aria-modal="true" aria-labelledby="media-disclosure-title" style={{ flexBasis: '100%', padding: 14, border: `1px solid ${accent}44`, borderRadius: 14, background: '#fffafc', color: '#4b3340', lineHeight: 1.7 }}>
+        <strong id="media-disclosure-title" style={{ display: 'block', marginBottom: 5 }}>قبل السماح بالوصول</strong>
+        <span>{pendingDisclosure.kind === 'camera'
+          ? 'تستخدم رِقّة الكاميرا فقط عندما تختارين التقاط صورة لإرفاقها بالرسالة أو الملف، ثم تُرسل الصورة إلى الخدمة التي اخترتِها.'
+          : 'تستخدم رِقّة الميكروفون فقط عندما تختارين الإملاء الصوتي لتحويل كلامك إلى نص داخل حقل الرسالة، ولا يبدأ التسجيل تلقائيًا.'}</span>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button type="button" onClick={acceptMediaDisclosure} style={{ border: 0, borderRadius: 9, padding: '8px 12px', background: accent, color: '#fff', font: 'inherit', cursor: 'pointer' }}>متابعة</button>
+          <button type="button" onClick={() => setPendingDisclosure(null)} style={{ border: `1px solid ${accent}55`, borderRadius: 9, padding: '8px 12px', background: '#fff', color: accent, font: 'inherit', cursor: 'pointer' }}>إلغاء</button>
+        </div>
+      </div>}
       {imageData && <img src={imageData} alt="معاينة الصورة المرفقة" style={{ width: 58, height: 58, objectFit: 'cover', borderRadius: 10, border: `1px solid ${accent}55` }} />}
       <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden
         onChange={(event) => { const file = event.target.files?.[0]; if (file) selectImage('camera', file); event.target.value = ''; }} />
       <input ref={galleryInputRef} type="file" accept="image/*" hidden
         onChange={(event) => { const file = event.target.files?.[0]; if (file) selectImage('gallery', file); event.target.value = ''; }} />
       <button type="button" style={buttonStyle} title="التقاط صورة بالكاميرا" aria-label="التقاط صورة بالكاميرا" disabled={disabled || busy}
-        onClick={() => Capacitor.isNativePlatform() ? selectImage('camera') : cameraInputRef.current?.click()}>
+        onClick={() => openMediaDisclosure('camera', () => Capacitor.isNativePlatform() ? selectImage('camera') : cameraInputRef.current?.click())}>
         <Camera size={19} />
       </button>
       <button type="button" style={buttonStyle} title="اختيار صورة من الجهاز" aria-label="اختيار صورة من الجهاز" disabled={disabled || busy}
@@ -154,7 +182,7 @@ export default function ChatMediaControls({
       </button>
       <button type="button" style={{ ...buttonStyle, background: recording ? '#fee2e2' : buttonStyle.background, color: recording ? '#b91c1c' : accent }}
         title={recording ? 'إيقاف الإملاء الصوتي' : 'الإملاء الصوتي بالعربية'} aria-label={recording ? 'إيقاف الإملاء الصوتي' : 'الإملاء الصوتي بالعربية'} disabled={disabled}
-        onClick={startOrStopDictation}>
+        onClick={() => recording ? startOrStopDictation() : openMediaDisclosure('microphone', startOrStopDictation)}>
         {recording ? <Square size={16} fill="currentColor" /> : <Mic size={19} />}
       </button>
       {imageData && <button type="button" onClick={onImageRemoved} style={{ ...buttonStyle, background: '#fef2f2', color: '#b91c1c' }} title="إزالة الصورة" aria-label="إزالة الصورة"><span aria-hidden="true">×</span></button>}
