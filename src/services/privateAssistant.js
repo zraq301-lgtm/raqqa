@@ -134,6 +134,9 @@ export async function askPrivateAssistant({ topic, question, image }) {
   const imageText = imageDescription ? `\n\nوصف الصورة الآلي: ${imageDescription}` : '';
   const result = await chatWithRaqqaAi({
     specialty: topic === 'emotions' ? 'feelings' : topic === 'relationships' ? 'intimacy' : topic === 'fiqh' ? 'radiance' : 'health',
+    // يفعّل بحث D1 في raqqa-ai؛ وإذا لم توجد مقتطفات مناسبة يتولى الـWorker
+    // تمرير السؤال للنموذج العام مع تعليمات واضحة بعدم اختلاق مصادر.
+    useKb: true,
     context: `${TOPIC_INSTRUCTIONS[topic]}${evidenceText}${medicalText}`,
     messages: [
       { role: 'system', content: 'أجيبي بالعربية وبصيغة مخاطبة مؤنثة. لا تذكري أنك نظام أو بوابة. إذا كانت المعلومة غير مؤكدة فقولي ذلك بوضوح.' },
@@ -152,7 +155,19 @@ export async function askPrivateAssistant({ topic, question, image }) {
     ? `\n\n${[localSourceText, medicalSourceText].filter(Boolean).join('\n')}`
     : '\n\nلم يعثر البحث على مادة منشورة مرتبطة مباشرة بالسؤال.';
   const reply = `${replyText(result) || 'تعذر إنشاء الرد الآن.'}${sourceText}`;
-  return { data: { reply, message: reply, citations, imageDescription } };
+  return {
+    data: {
+      reply,
+      message: reply,
+      citations,
+      imageDescription,
+      grounded: result.grounded === true,
+      knowledgeSource: result.knowledgeSource || (citations.length ? 'kb' : 'model'),
+      provider: result.provider,
+      model: result.model,
+      usedFallback: result.usedFallback === true,
+    },
+  };
 }
 
 export async function askRelationshipAssistant({ question, image }) {
