@@ -58,15 +58,15 @@ export default function PublishedPageContent({ pageNames = [], title = 'منشو
         setItems(applyItems(cachedResults));
         setLoading(false);
       }
-      if (cached.length === pageNames.length && cached.every((entry) => isCacheFresh(entry))) {
-        if (active && !hasCachedItems) setLoading(false);
+      if (pageNames.length > 0 && cached.length === pageNames.length && cached.every((entry) => entry?.items?.length > 0 && isCacheFresh(entry))) {
         return;
       }
 
       const results = await Promise.all(pageNames.map(async (pageName) => {
         try {
           const result = (await fetchPageData(pageName)) || [];
-          await writePageCache(pageName, getItems(result));
+          const pageItems = getItems(result);
+          if (pageItems.length) await writePageCache(pageName, pageItems);
           return result;
         } catch (error) {
           console.warn(`[PublishedPageContent] تعذر تحميل ${pageName}:`, error?.message || error);
