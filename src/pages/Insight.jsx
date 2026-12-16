@@ -140,7 +140,7 @@ const RaqqaApp = () => {
 
   const handleProcess = async (directMsg = null, imageData = null) => {
     setLoading(true);
-    const contextText = customPrompt ? `[سياق إضافي: ${customPrompt}] ` : "";
+    const contextText = directMsg ? `[سياق إضافي: ${directMsg}] ` : "";
     const summary = Object.entries(inputs).map(([k, v]) => `${k}: ${v === 'yes' ? 'تم بحمد الله' : 'لم يتم'}`).join(", ");
     const promptText = directMsg || `${contextText}أنا أنثى مسلمة، إليكِ تقريري في ${activeCategory?.title}: (${summary}). حللي نمو روحي بأسلوب ديني ونفسي دافئ دون فتاوى.`;
 

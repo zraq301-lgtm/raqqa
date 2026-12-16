@@ -126,7 +126,7 @@ export async function askPrivateAssistant({ topic, question, image }) {
   }
   const imageDescription = image ? 'الصورة مرفقة بالسؤال؛ قدّمي إجابة عامة وآمنة ولا تعتمدي عليها للتشخيص.' : '';
   const evidenceText = evidence.length
-    ? `\n\nمقتطفات محلية قد تساعد، لا تعتبرها بديلًا عن المختص:\n${evidence.map((item) => `- ${item.title} (${item.pageName}): ${item.text}`).join('\n')}`
+    ? `\n\nمقتطفات مرجعية محلية قد تساعد، لا تعتبرها بديلًا عن المختص. حلّلي السؤال بنفسك وصيغي ردًا مناسبًا بدل نسخ المقتطفات:\n${evidence.map((item) => `- ${item.title} (${item.pageName}): ${item.text}`).join('\n')}`
     : '';
   const medicalText = medicalResults.length
     ? `\n\nنتائج بحث حديثة من مصادر طبية رسمية، استخدميها للتثقيف فقط واذكري روابطها عند الاستناد إليها:\n${medicalResults.map((item) => `- ${item.source}: ${item.title}\n  ${item.snippet}\n  ${item.url}`).join('\n')}`
@@ -139,7 +139,7 @@ export async function askPrivateAssistant({ topic, question, image }) {
     useKb: true,
     context: `${TOPIC_INSTRUCTIONS[topic]}${evidenceText}${medicalText}`,
     messages: [
-      { role: 'system', content: 'أجيبي بالعربية وبصيغة مخاطبة مؤنثة. لا تذكري أنك نظام أو بوابة. إذا كانت المعلومة غير مؤكدة فقولي ذلك بوضوح.' },
+      { role: 'system', content: 'أنتِ نموذج الشات المسؤول عن التحليل وصياغة الرد النهائي. استخدمي قاعدة المعرفة كمراجع مساعدة فقط، ولا تكتفي بعرض نصوصها أو تكرارها. أجيبي بالعربية وبصيغة مخاطبة مؤنثة. لا تذكري أنك نظام أو بوابة. إذا كانت المعلومة غير مؤكدة فقولي ذلك بوضوح.' },
       { role: 'user', content: text.slice(0, 12_000) + imageText },
     ],
     maxTokens: 900,
@@ -171,21 +171,5 @@ export async function askPrivateAssistant({ topic, question, image }) {
 }
 
 export async function askRelationshipAssistant({ question, image }) {
-  const text = String(question || '').trim() || (image ? 'قدمي إرشادًا عامًا وآمنًا حول الصورة المرفقة.' : '');
-  if (!text) throw new Error('اكتبي سؤالًا قبل الإرسال.');
-  if (!requestConsent()) throw new Error('لم يتم إرسال السؤال؛ لم تُمنح الموافقة على المعالجة لدى بوابة رِقّة AI.');
-
-  const imageText = image ? '\nالصورة مرفقة بالسؤال؛ التزمي بالمعلومات العامة والآمنة ولا تقدمي تشخيصًا أو حكمًا قاطعًا.' : '';
-
-  const result = await chatWithRaqqaAi({
-    specialty: 'intimacy',
-    messages: [
-      { role: 'system', content: 'أنتِ رِقّة، مستشارة تثقيفية للعلاقات الزوجية. أجيبي بالعربية وبصيغة مخاطبة مؤنثة، وركزي على الحوار والرضا والرحمة والسلامة والخصوصية والضوابط الشرعية. لا تذكري أنك نظام أو بوابة، ولا تجيبي خارج سياق العلاقات الزوجية. قدّمي جوابًا واضحًا ومباشرًا حتى لو كانت البيانات عبارة عن اختيارات مختصرة.' },
-      { role: 'user', content: text.slice(0, 12_000) + imageText },
-    ],
-    maxTokens: 900,
-  });
-  const reply = String(result.reply || result.message || result.content || '').trim();
-  if (!reply) throw new Error('لم تُرجع خدمة العلاقات الزوجية ردًا.');
-  return { data: { reply, message: reply } };
+  return askPrivateAssistant({ topic: 'relationships', question, image });
 }
