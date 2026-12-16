@@ -2,7 +2,7 @@ import { privateAiPost } from '../../services/apiClient';
 import React, { useState, useCallback, useEffect, useRef, memo } from 'react';
 import { CapacitorHttp } from '@capacitor/core';
 import ChatMediaControls from '../../components/ChatMediaControls';
-import { persistAiHealthRecord, persistAiScheduledNotification } from '../../services/profileApi';
+import { persistAiHealthRecord, persistAiScheduledNotification, saveHealthInput } from '../../services/profileApi';
 
 // تم إصلاح المسار هنا ليكون نسبياً (Relative Path) ليعمل الـ Build بنجاح
 import alarmSound from '../../assets/fine-alarm.mp3';
@@ -86,6 +86,13 @@ const PregnancyMonitor = () => {
     const entry = { ...dailyEntry, date: todayKey, savedAt: new Date().toISOString() };
     setDailyLogs((previous) => [...previous.filter((item) => item.date !== todayKey), entry].sort((a, b) => a.date.localeCompare(b.date)));
     updateData('lastDailyEntry', todayKey);
+    void saveHealthInput('fitness_wellness', {
+      data,
+      dailyEntry: entry,
+      goals: fitnessGoals,
+      reminders: trackingReminders,
+      sourceAction: 'daily-entry',
+    }, { schemaVersion: 1 }).catch((error) => console.warn('[Fitness] تعذر حفظ متابعة اليوم سحابيًا:', error?.message || error));
   };
   const numeric = (value) => Number.parseFloat(value) || 0;
   const previousWeight = [...dailyLogs].filter((item) => item.date !== todayKey && numeric(item.weight) > 0).pop();
@@ -206,6 +213,14 @@ const PregnancyMonitor = () => {
     const sectionData = section.fields.map(f => `${f}: ${data[`${section.id}-${f}`] || 'N/A'}`).join(", ");
     const trackingContext = `المتابعة اليومية: ${JSON.stringify(dailyEntry)}، الأهداف: ${JSON.stringify(fitnessGoals)}، متوسط الخطوات: ${averageSteps}، BMI: ${bmi || 'غير متاح'}`;
     try {
+      await saveHealthInput('fitness_wellness', {
+        data,
+        section: section.id,
+        sectionTitle: section.title,
+        dailyEntry,
+        goals: fitnessGoals,
+        reminders: trackingReminders,
+      }, { schemaVersion: 1 });
       const response = await privateAiPost({
         specialtyTopic: 'fitness',
         data: { prompt: `بصفتك خبيرة صحة ورشاقة، حللي بيانات ${section.title}: ${sectionData}. ${trackingContext}. قدمي ملاحظات عملية قابلة للقياس، واذكري متى يلزم استشارة مختص، دون تشخيص أو وعود بنتائج.` }

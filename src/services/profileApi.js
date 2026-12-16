@@ -69,6 +69,23 @@ export const saveHealthRecord = (category, data, options = {}) => postApi('api/h
   recordedAt: options.recordedAt || new Date().toISOString(),
 });
 
+// حفظ مدخلات نماذج الصحة لا يعتمد على نجاح تحليل الذكاء الاصطناعي.
+// يرسل هذا الغلاف نسخة ثابتة من السجل حتى يستطيع Backend تخزينها في JSONB/Neon
+// ويعيد الخطأ للواجهة بدل تحويل فشل المزامنة إلى نجاح محلي مضلل.
+export const saveHealthInput = (category, input, options = {}) => {
+  const recordedAt = options.recordedAt || new Date().toISOString();
+  return saveHealthRecord(category, {
+    schemaVersion: options.schemaVersion || 1,
+    input,
+    source: options.source || 'health-page',
+    recordedAt,
+    ...(options.metadata ? { metadata: options.metadata } : {}),
+  }, {
+    id: options.id || `${category}-current`,
+    recordedAt,
+  });
+};
+
 export const getHealthRecords = (category) =>
   cloudflareRequest(`api/health/records${category ? `?category=${encodeURIComponent(category)}` : ''}`);
 

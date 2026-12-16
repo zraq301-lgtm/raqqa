@@ -2,7 +2,7 @@ import { privateAiPost } from '../../services/apiClient';
 import React, { useState, useEffect, useRef } from 'react';
 import { CapacitorHttp } from '@capacitor/core';
 import ChatMediaControls from '../../components/ChatMediaControls';
-import { persistAiHealthRecord } from '../../services/profileApi';
+import { saveHealthInput } from '../../services/profileApi';
 
 const Motherhood = () => {
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -66,9 +66,12 @@ const Motherhood = () => {
   };
 
   const saveDataToDB = async (selectedOnes) => {
-    try {
-      await persistAiHealthRecord('motherhood', { category: lists[selectedIdx].title, selected: selectedOnes, value: selectedOnes[0] || "نشاط تربوي" });
-    } catch (e) { console.error("Database Save Error:", e); }
+    await saveHealthInput('motherhood', {
+      category: lists[selectedIdx].title,
+      selected: selectedOnes,
+      value: selectedOnes[0] || "نشاط تربوي",
+      selectedIndex: selectedIdx,
+    }, { schemaVersion: 1 });
   };
 
   const getAIAnalysis = async (customPrompt = null, imageData = null) => {
@@ -77,7 +80,7 @@ const Motherhood = () => {
     const currentList = lists[selectedIdx];
     const selectedOnes = currentList.items.filter(item => checkedItems[`${selectedIdx}-${item}`]);
 
-    if (!customPrompt) saveDataToDB(selectedOnes);
+    if (!customPrompt) await saveDataToDB(selectedOnes);
     const systemExpertise = "أنت طبيب استشاري تربوي متخصص في علم نفس الأطفال. ردك يجب أن يكون مهنياً، توعوياً، ويستند إلى أفضل الممارسات التربوية الحديثة لتوجيه الأم نحو الصواب.";
     const promptMessage = customPrompt
       ? `${systemExpertise} سؤال الأم: ${customPrompt}${imageData ? ' (أرفقت صورة؛ راعيها في الإجابة عند إمكان ذلك.)' : ''}`

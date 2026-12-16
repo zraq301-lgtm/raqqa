@@ -11,7 +11,7 @@ import { CapacitorHttp } from '@capacitor/core';
 // استيراد الخدمات
 import ChatMediaControls from '../../components/ChatMediaControls';
 import babyIcon from '../../assets/baby.png';
-import { persistAiHealthRecord, persistAiScheduledNotification } from '../../services/profileApi';
+import { persistAiHealthRecord, persistAiScheduledNotification, saveHealthInput } from '../../services/profileApi';
 
 const PregnancyApp = () => {
   const [activeTab, setActiveTab] = useState(null);
@@ -131,6 +131,13 @@ const PregnancyApp = () => {
     setLoading(true);
     setShowChat(true);
     try {
+      await saveHealthInput('pregnancy', {
+        inputs,
+        pregnancyMonth,
+        expectedDeliveryDate: rawDeliveryDate,
+        selectedCategory: category.id,
+        selectedCategoryTitle: category.title,
+      }, { schemaVersion: 1 });
       const response = await privateAiPost({
         specialtyTopic: 'pregnancy',
         data: { prompt: `حللي بيانات ${category.title} للحامل في الشهر ${pregnancyMonth}: ${dataString}` }

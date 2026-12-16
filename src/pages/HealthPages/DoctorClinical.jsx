@@ -4,7 +4,7 @@ import { iconMap } from '../../constants/iconMap';
 import { CapacitorHttp } from '@capacitor/core';
 // استيراد خدمات الميديا التي وفرتها
 import ChatMediaControls from '../../components/ChatMediaControls';
-import { persistAiHealthRecord, persistAiScheduledNotification } from '../../services/profileApi';
+import { persistAiHealthRecord, persistAiScheduledNotification, saveHealthInput } from '../../services/profileApi';
 
 const DoctorClinical = () => {
   const Icon = iconMap.insight;
@@ -38,7 +38,8 @@ const DoctorClinical = () => {
   // --- وظيفة الحفظ وجدولة الإشعارات المحلية الجديدة ---
   const handleSaveAndAnalysis = async (aiGeneratedReport, scheduledTime) => {
     try {
-      await persistAiHealthRecord('doctor_appointments', { data, aiReport: aiGeneratedReport });
+      const hasFutureAppointment = scheduledTime && Date.parse(scheduledTime) > Date.now();
+      await persistAiHealthRecord('doctor_appointments', { data, aiReport: aiGeneratedReport, appointmentDate: hasFutureAppointment ? scheduledTime : null });
       // 1. إعداد نص الإشعار الفوري للتأكيد
       const instantConfirm = {
         id: Math.floor(Math.random() * 10000),
@@ -48,22 +49,23 @@ const DoctorClinical = () => {
       };
 
       // 2. إعداد إشعار الموعد المخصص الذي يحتوي على تقرير الذكاء الاصطناعي
-      const aiReportNotification = {
-        id: Math.floor(Math.random() * 10000),
-        title: "✨ تقرير رقة الذكي",
-        body: aiGeneratedReport, // نص تقرير الذكاء الاصطناعي الذي سيظهر للمستخدم
-        scheduled_for: scheduledTime, // التاريخ والوقت المخصص
-        extra: { report: aiGeneratedReport }
-      };
-
       // 3. الحفظ المحلي في المصفوفة الموحدة (raqqa_local_reminders)
       const existingReminders = JSON.parse(localStorage.getItem('raqqa_local_reminders') || '[]');
-      const updatedReminders = [...existingReminders, instantConfirm, aiReportNotification];
+      const futureReminder = hasFutureAppointment ? {
+        id: `doctor-report-${Date.now()}`,
+        title: "✨ تقرير رقة الذكي",
+        body: aiGeneratedReport,
+        scheduled_for: scheduledTime,
+        extra: { report: aiGeneratedReport, type: 'doctor_appointment' }
+      } : null;
+      const updatedReminders = [...existingReminders, instantConfirm, ...(futureReminder ? [futureReminder] : [])];
       localStorage.setItem('raqqa_local_reminders', JSON.stringify(updatedReminders));
 
       // 4. إطلاق إشارة التفعيل الفوري لملف App.jsx لجدولة الإشعارات في الأندرويد
       window.dispatchEvent(new Event('trigger_sync_notifications'));
-      await persistAiScheduledNotification({ category: 'doctor_appointments', title: 'تذكير موعد طبي', body: 'حان موعد المتابعة الطبية المسجلة.', scheduled_for: scheduledTime });
+      if (hasFutureAppointment) {
+        await persistAiScheduledNotification({ category: 'doctor_appointments', title: 'تذكير موعد طبي', body: 'حان موعد المتابعة الطبية المسجلة.', scheduled_for: scheduledTime, metadata: { appointmentDate: scheduledTime } });
+      }
 
       console.log("🚀 تم الحفظ، التحليل، وإرسال إشارة الإشعار الفوري");
 
@@ -81,6 +83,12 @@ const DoctorClinical = () => {
     const finalPrompt = `${userPrompt ? `سؤال المستخدم: ${userPrompt}. سياق البيانات: ${summary}` : `بيانات عيادة ${catName}: ${summary}.`}${imageUrl ? ' أرفقت صورة مع السؤال؛ حلليها ضمن حدود المعلومات العامة.' : ''}`;
 
     try {
+      if (catName !== "سؤال مباشر") {
+        await saveHealthInput('doctor_appointments', {
+          specialty: catName,
+          fields: data,
+        }, { schemaVersion: 1 });
+      }
       const options = {
         specialtyTopic: 'doctor',
         data: {
@@ -102,9 +110,9 @@ const DoctorClinical = () => {
           let finalDate;
           if (userScheduledDate) {
               const parsedDate = new Date(userScheduledDate);
-              finalDate = isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();
+              finalDate = !isNaN(parsedDate.getTime()) && parsedDate.getTime() > Date.now() ? parsedDate.toISOString() : null;
           } else {
-              finalDate = new Date().toISOString();
+              finalDate = null;
           }
 
           // استدعاء الدالة الجديدة بدلاً من saveAndNotify

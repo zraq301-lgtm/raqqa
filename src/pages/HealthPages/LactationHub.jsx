@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { iconMap } from '../../constants/iconMap';
 import { CapacitorHttp } from '@capacitor/core';
 import ChatMediaControls from '../../components/ChatMediaControls';
-import { persistAiHealthRecord, persistAiScheduledNotification } from '../../services/profileApi';
+import { persistAiHealthRecord, persistAiScheduledNotification, saveHealthInput } from '../../services/profileApi';
 import { Check } from 'lucide-react';
 
 const LactationHub = () => {
@@ -124,6 +124,12 @@ const LactationHub = () => {
     if (!customQuery) setAiResponse("جاري إعداد تقرير طبي مفصل عن حالة الرضاعة...");
 
     try {
+      await saveHealthInput('breastfeeding', {
+        data,
+        todayFeeds,
+        feedingSettings,
+        sourceAction: customQuery ? 'chat' : 'analysis',
+      }, { schemaVersion: 1 });
       const strictPrompt = `
       أنتِ مساعدة تثقيفية في الرضاعة ولستِ طبيبة أو بديلة عن المختصات:
       1. قومي بتحليل هذه البيانات بدقة شديدة: ${customQuery || JSON.stringify({ formData: data, todayFeeds, feedingSettings })}.
