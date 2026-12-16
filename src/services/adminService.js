@@ -6,6 +6,14 @@ const API_BASE = import.meta.env.VITE_RAQQA_API_BASE_URL || 'https://raqqa-backe
 const FETCH_URL = `${API_BASE}/api/content`;
 const TRAININGS_URL = `${API_BASE}/api/trainings`;
 
+const parseResponseData = (data) => {
+  const result = typeof data === 'string' ? JSON.parse(data) : data;
+  if (result && typeof result === 'object' && !Array.isArray(result) && result.success === false) {
+    throw new Error(result.error || 'content_api_error');
+  }
+  return result;
+};
+
 export const fetchTrainings = async (section) => {
   const cleanSection = String(section || '').replace(/['"]/g, '').trim();
   if (!cleanSection) return [];
@@ -18,7 +26,7 @@ export const fetchTrainings = async (section) => {
       headers: { 'Cache-Control': 'no-cache' },
     });
     if (response.status >= 400) throw new Error(`trainings_http_${response.status}`);
-    const result = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+    const result = parseResponseData(response.data);
     const items = Array.isArray(result) ? result : Array.isArray(result?.items) ? result.items : [];
     await writePageCache(cacheKey, items);
     return items;
@@ -37,7 +45,7 @@ export const fetchRecentContentFeed = async () => {
       headers: { 'Cache-Control': 'no-cache' },
     });
     if (response.status >= 400) throw new Error(`content_feed_http_${response.status}`);
-    const result = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+    const result = parseResponseData(response.data);
     const items = Array.isArray(result?.items) ? result.items : [];
     if (items.length) await writeRecentCache(items);
     void cacheOfflineMedia('recent-feed', items).catch((error) => console.warn('[OfflineMediaCache] تعذر تجهيز الخلاصة دون إنترنت:', error?.message || error));
@@ -95,8 +103,8 @@ export const fetchPageData = async (pageName, options = {}) => {
     const response = await CapacitorHttp.get(requestOptions);
     if (response.status >= 400) throw new Error(`page_content_http_${response.status}`);
     
-    // 3. معالجة ذكية للاستجابة لضمان استرجاع كائن كود جافا سكريبت حقيقي (Object/Array)
-    const result = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+    // 3. رفض أغلفة أخطاء D1 قبل وصولها للصفحة أو الكاش.
+    const result = parseResponseData(response.data);
     
     if (paginated) {
       const page = Array.isArray(result)
@@ -110,7 +118,13 @@ export const fetchPageData = async (pageName, options = {}) => {
       return { ...page, hasMore, nextOffset, items: await hydrateOfflineMedia(items) };
     }
 
-    const items = Array.isArray(result) ? result : result && typeof result === 'object' ? [result] : [];
+    const items = Array.isArray(result)
+      ? result
+      : Array.isArray(result?.items)
+        ? result.items
+        : result && typeof result === 'object'
+          ? [result]
+          : [];
     if (items.length) await writePageCache(cacheKey, items);
     void cacheOfflineMedia(cleanPageName, items).catch((error) => console.warn(`[OfflineMediaCache] تعذر تجهيز ${cleanPageName} دون إنترنت:`, error?.message || error));
     console.log(`[Data Service] تم جلب بيانات [${cleanPageName}] بنجاح:`, result);

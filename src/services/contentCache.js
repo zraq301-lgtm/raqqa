@@ -3,8 +3,9 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { hydrateOfflineMedia } from './offlineMediaCache';
 
-const CACHE_VERSION = 'v5';
-const RECENT_CACHE_VERSION = 'v5';
+// v6 يتجاهل أي كاش قديم حفظ رد خطأ D1 كأنه منشور.
+const CACHE_VERSION = 'v6';
+const RECENT_CACHE_VERSION = 'v6';
 export const CONTENT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 const keyFor = (kind, value = '') => `raqqa_${CACHE_VERSION}_content_${kind}_${encodeURIComponent(value)}`;
