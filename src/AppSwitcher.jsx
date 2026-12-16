@@ -18,24 +18,40 @@ export default function AppSwitcher({ onAuthenticated }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    initializeNotificationsSyncListener();
+    try {
+      initializeNotificationsSyncListener();
+    } catch (error) {
+      // لا ينبغي أن يمنع فشل مستمع اختياري ظهور واجهة التطبيق.
+      console.warn('Notification sync listener unavailable:', error?.message || error);
+    }
     let disposed = false;
     let appStateListener = null;
     let initialized = false;
 
     const restoreInternalProfile = () => {
       if (disposed) return;
-      const profile = getInternalProfile();
+      let profile = null;
+      try {
+        profile = getInternalProfile();
+      } catch (error) {
+        console.warn('Profile restore failed; showing profile setup:', error?.message || error);
+      }
       setUser((previous) => {
         if (previous?.id && profile?.id && previous.id === profile.id) return previous;
         return profile || null;
       });
-      setLoading((previous) => previous && !profile);
+      // عدم وجود بروفايل يعني الانتقال إلى شاشة إنشاء البروفايل، وليس
+      // إبقاء شاشة «جارٍ التحميل» ظاهرة بلا نهاية.
+      setLoading(false);
       if (!initialized && profile) onAuthenticated?.();
       initialized = true;
     };
 
     restoreInternalProfile();
+    // حارس أخير للأجهزة التي يتأخر فيها localStorage أو Capacitor.
+    const startupSafetyTimer = window.setTimeout(() => {
+      if (!disposed) setLoading(false);
+    }, 4000);
     document.addEventListener('visibilitychange', restoreInternalProfile);
     window.addEventListener('pageshow', restoreInternalProfile);
     CapacitorApp.addListener('appStateChange', ({ isActive }) => {
@@ -47,6 +63,7 @@ export default function AppSwitcher({ onAuthenticated }) {
 
     return () => {
       disposed = true;
+      window.clearTimeout(startupSafetyTimer);
       document.removeEventListener('visibilitychange', restoreInternalProfile);
       window.removeEventListener('pageshow', restoreInternalProfile);
       if (appStateListener) void appStateListener.remove();
