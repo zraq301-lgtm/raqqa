@@ -213,14 +213,18 @@ const PregnancyMonitor = () => {
     const sectionData = section.fields.map(f => `${f}: ${data[`${section.id}-${f}`] || 'N/A'}`).join(", ");
     const trackingContext = `المتابعة اليومية: ${JSON.stringify(dailyEntry)}، الأهداف: ${JSON.stringify(fitnessGoals)}، متوسط الخطوات: ${averageSteps}، BMI: ${bmi || 'غير متاح'}`;
     try {
-      await saveHealthInput('fitness_wellness', {
-        data,
-        section: section.id,
-        sectionTitle: section.title,
-        dailyEntry,
-        goals: fitnessGoals,
-        reminders: trackingReminders,
-      }, { schemaVersion: 1 });
+      try {
+        await saveHealthInput('fitness_wellness', {
+          data,
+          section: section.id,
+          sectionTitle: section.title,
+          dailyEntry,
+          goals: fitnessGoals,
+          reminders: trackingReminders,
+        }, { schemaVersion: 1 });
+      } catch (error) {
+        console.warn('[Raqqa] تعذر حفظ مدخلات الرشاقة؛ سيستمر التحليل:', error?.message || error);
+      }
       const response = await privateAiPost({
         specialtyTopic: 'fitness',
         data: { prompt: `بصفتك خبيرة صحة ورشاقة، حللي بيانات ${section.title}: ${sectionData}. ${trackingContext}. قدمي ملاحظات عملية قابلة للقياس، واذكري متى يلزم استشارة مختص، دون تشخيص أو وعود بنتائج.` }

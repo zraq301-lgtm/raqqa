@@ -84,10 +84,14 @@ const DoctorClinical = () => {
 
     try {
       if (catName !== "سؤال مباشر") {
-        await saveHealthInput('doctor_appointments', {
-          specialty: catName,
-          fields: data,
-        }, { schemaVersion: 1 });
+        try {
+          await saveHealthInput('doctor_appointments', {
+            specialty: catName,
+            fields: data,
+          }, { schemaVersion: 1 });
+        } catch (error) {
+          console.warn('[Raqqa] تعذر حفظ بيانات الطبيب؛ سيستمر التحليل:', error?.message || error);
+        }
       }
       const options = {
         specialtyTopic: 'doctor',

@@ -124,12 +124,16 @@ const LactationHub = () => {
     if (!customQuery) setAiResponse("جاري إعداد تقرير طبي مفصل عن حالة الرضاعة...");
 
     try {
-      await saveHealthInput('breastfeeding', {
-        data,
-        todayFeeds,
-        feedingSettings,
-        sourceAction: customQuery ? 'chat' : 'analysis',
-      }, { schemaVersion: 1 });
+      try {
+        await saveHealthInput('breastfeeding', {
+          data,
+          todayFeeds,
+          feedingSettings,
+          sourceAction: customQuery ? 'chat' : 'analysis',
+        }, { schemaVersion: 1 });
+      } catch (error) {
+        console.warn('[Raqqa] تعذر حفظ مدخلات الرضاعة؛ سيستمر التحليل:', error?.message || error);
+      }
       const strictPrompt = `
       أنتِ مساعدة تثقيفية في الرضاعة ولستِ طبيبة أو بديلة عن المختصات:
       1. قومي بتحليل هذه البيانات بدقة شديدة: ${customQuery || JSON.stringify({ formData: data, todayFeeds, feedingSettings })}.

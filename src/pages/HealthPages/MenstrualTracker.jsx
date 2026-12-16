@@ -357,8 +357,7 @@ const MenstrualTracker = () => {
     setPrediction(calc);
     const saved = await saveMenstrualSelection(data, calc, reminderTime);
     if (!saved) {
-      setLoading(false);
-      return;
+      setSaveStatus((current) => `${current || ''} سيستمر تحليل البيانات بالذكاء الاصطناعي رغم تعذر إعداد التذكير.`.trim());
     }
 
     try {

@@ -131,13 +131,17 @@ const PregnancyApp = () => {
     setLoading(true);
     setShowChat(true);
     try {
-      await saveHealthInput('pregnancy', {
-        inputs,
-        pregnancyMonth,
-        expectedDeliveryDate: rawDeliveryDate,
-        selectedCategory: category.id,
-        selectedCategoryTitle: category.title,
-      }, { schemaVersion: 1 });
+      try {
+        await saveHealthInput('pregnancy', {
+          inputs,
+          pregnancyMonth,
+          expectedDeliveryDate: rawDeliveryDate,
+          selectedCategory: category.id,
+          selectedCategoryTitle: category.title,
+        }, { schemaVersion: 1 });
+      } catch (error) {
+        console.warn('[Raqqa] تعذر حفظ مدخلات الحمل؛ سيستمر التحليل:', error?.message || error);
+      }
       const response = await privateAiPost({
         specialtyTopic: 'pregnancy',
         data: { prompt: `حللي بيانات ${category.title} للحامل في الشهر ${pregnancyMonth}: ${dataString}` }
