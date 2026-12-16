@@ -30,6 +30,24 @@ try {
     const original = await fs.readFile(file, 'utf8');
     let updated = original;
     for (const [from, to] of replacements) updated = updated.replaceAll(from, to);
+    updated = updated.replaceAll('SQLiteException', 'SQLException');
+    updated = updated.replace(/SQLiteDatabase\.loadLibs\([^;]+\);/g, 'System.loadLibrary("sqlcipher");');
+    updated = updated.replaceAll(
+      'SQLiteDatabase.getBytes(password.toCharArray())',
+      'password.getBytes(java.nio.charset.StandardCharsets.UTF_8)',
+    );
+    updated = updated.replace(
+      'SQLiteDatabase.openOrCreateDatabase(_file, password, null)',
+      'SQLiteDatabase.openOrCreateDatabase(_file.getAbsolutePath(), password, null, null)',
+    );
+    updated = updated.replace(
+      /SQLiteDatabase\.openDatabase\(([^,\n]+),\s*([^,\n]+),\s*null,\s*(SQLiteDatabase\.OPEN_READ(?:ONLY|WRITE))\s*\)/g,
+      'SQLiteDatabase.openDatabase($1, $2, null, $3, null)',
+    );
+    updated = updated.replaceAll(
+      'SQLiteDatabase.OPEN_READWRITE\n            );',
+      'SQLiteDatabase.OPEN_READWRITE,\n                null\n            );',
+    );
     if (updated !== original) {
       await fs.writeFile(file, updated);
       changed += 1;
