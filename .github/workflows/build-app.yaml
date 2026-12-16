@@ -64,6 +64,9 @@ jobs:
           npm ci --legacy-peer-deps
           npm run build
 
+      - name: Update SQLite imports for 16 KB SQLCipher
+        run: node scripts/patch-sqlcipher-imports.mjs
+
       - name: Keep large presentation images outside native app bundle
         run: rm -rf dist_web/cdn
 
